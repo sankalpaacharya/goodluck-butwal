@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { users, sessions, accounts, verifications } from "@goodluck/db/schema";
 import { sendEmail } from "@/lib/email";
 
@@ -13,7 +13,7 @@ const FIFTEEN_MINUTES = 60 * 15;
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
-    provider: "pg",
+    provider: "sqlite",
     schema: { user: users, session: sessions, account: accounts, verification: verifications },
   }),
 

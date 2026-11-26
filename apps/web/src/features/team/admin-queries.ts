@@ -1,5 +1,6 @@
-import { and, asc, count, eq, ilike, or, type SQL } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, asc, count, eq, or, type SQL } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { offices, teamMembers } from "@goodluck/db/schema";
 import { scopedWhere, type Actor } from "@/lib/auth/rbac";
 import { asStatus, PAGE_SIZE, type AdminFilters } from "@/lib/utils/admin-query";
@@ -9,7 +10,7 @@ function teamWhere(actor: Actor, f: AdminFilters) {
 
   if (f.q) {
     const like = `%${f.q}%`;
-    parts.push(or(ilike(teamMembers.fullName, like), ilike(teamMembers.position, like)));
+    parts.push(or(caseInsensitiveLike(teamMembers.fullName, like), caseInsensitiveLike(teamMembers.position, like)));
   }
   const status = asStatus(f.status);
   if (status) parts.push(eq(teamMembers.status, status));

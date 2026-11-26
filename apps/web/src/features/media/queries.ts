@@ -1,5 +1,6 @@
-import { and, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, count, eq, inArray, or, sql } from "drizzle-orm";
+import { db } from "@/lib/database";
 import {
   courses,
   events,
@@ -19,36 +20,29 @@ import {
   searchAssets,
   videoPosterUrl,
   videoStreamUrl,
-  type CloudinaryAsset,
+  type StoredAsset,
   type ResourceType,
-} from "@/lib/integrations/cloudinary";
+} from "@/lib/integrations/media-storage";
 
 const PAGE_SIZE = 48;
 
-// The reference row a CMS section points at. Everything else about the asset comes from
-// Cloudinary, so this carries only what the picker and the publish checks need.
 export type ReferenceRow = {
   id: string;
-  kind: "static" | "cloudinary";
+  kind: "static" | "cloudinary" | "r2";
   altText: string | null;
   caption: string | null;
 };
 
-// The delivery URLs are built here so the browsing UI never imports the module that holds the
-// Cloudinary credentials.
-export type LibraryAsset = CloudinaryAsset & {
+export type LibraryAsset = StoredAsset & {
   reference: ReferenceRow | null;
   thumbUrl: string;
   viewUrl: string;
 };
 
-// A static row mirrors a file in public/ and is keyed by path. assetId turns that path into the
-// public id Cloudinary serves it under, which is where the two sides meet.
 function keyOf(row: { staticPath: string | null; cloudinaryPublicId: string | null }) {
   return row.cloudinaryPublicId ?? (row.staticPath ? assetId(row.staticPath) : null);
 }
 
-// Cloudinary folders the asset under goodluck/<folder>/<name>. The row keeps the short name.
 export function folderOf(publicId: string) {
   const parts = publicId.split("/");
   return parts.length > 1 ? parts[parts.length - 2] : "general";
@@ -75,8 +69,6 @@ async function referenceRows(resourceType: ResourceType) {
   return byPublicId;
 }
 
-// Cloudinary is the source of truth for what exists. Postgres is asked only for the reference
-// rows, so browsing never scans a table for the asset list itself.
 export async function listLibrary(opts: { resourceType: ResourceType; q?: string; cursor?: string }) {
   const [page, references] = await Promise.all([
     searchAssets({ ...opts, limit: PAGE_SIZE }),
@@ -95,15 +87,12 @@ export async function listLibrary(opts: { resourceType: ResourceType; q?: string
 
 export type AssetRow = {
   id: string;
-  kind: "static" | "cloudinary";
+  kind: "static" | "cloudinary" | "r2";
   officeId: string | null;
   staticPath: string | null;
   cloudinaryPublicId: string | null;
 };
 
-// Cloudinary knows an asset by public id, the CMS knows it by a media_assets uuid. A static row
-// is matched on the path it was seeded from, which no index can express, so SQL narrows the set
-// on the filename and the exact match is made here.
 export async function assetByPublicId(publicId: string, resourceType: ResourceType): Promise<AssetRow | null> {
   const tail = publicId.split("/").pop() ?? publicId;
   const rows = await db
@@ -118,7 +107,7 @@ export async function assetByPublicId(publicId: string, resourceType: ResourceTy
     .where(
       and(
         eq(mediaAssets.type, resourceType),
-        or(eq(mediaAssets.cloudinaryPublicId, publicId), ilike(mediaAssets.staticPath, `%${tail}%`)),
+        or(eq(mediaAssets.cloudinaryPublicId, publicId), caseInsensitiveLike(mediaAssets.staticPath, `%${tail}%`)),
       ),
     );
 

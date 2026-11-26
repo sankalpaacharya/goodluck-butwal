@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { sessions, users } from "@goodluck/db/schema";
 import type { Actor, UserRole } from "@/lib/auth/rbac";
 

@@ -1,21 +1,19 @@
-import { pgEnum } from "drizzle-orm/pg-core";
+export const contentStatus = { enumValues: ["draft", "published", "archived"] as const };
 
-export const contentStatus = pgEnum("content_status", ["draft", "published", "archived"]);
+export const userRole = { enumValues: ["admin", "member"] as const };
 
-export const userRole = pgEnum("user_role", ["admin", "member"]);
+export const mediaKind = { enumValues: ["static", "cloudinary", "r2"] as const };
 
-export const mediaKind = pgEnum("media_kind", ["static", "cloudinary"]);
+export const officeScope = { enumValues: ["both", "au", "np"] as const };
 
-export const officeScope = pgEnum("office_scope", ["both", "au", "np"]);
-
-export const serviceCategory = pgEnum("service_category", [
+export const serviceCategory = { enumValues: [
   "education",
   "study_abroad",
   "test_prep",
   "migration",
-]);
+] as const };
 
-export const qualificationLevel = pgEnum("qualification_level", [
+export const qualificationLevel = { enumValues: [
   "foundation",
   "english_language",
   "certificate",
@@ -26,45 +24,45 @@ export const qualificationLevel = pgEnum("qualification_level", [
   "graduate_diploma",
   "master",
   "doctorate",
-]);
+] as const };
 
-export const testType = pgEnum("test_type", ["ielts", "pte"]);
+export const testType = { enumValues: ["ielts", "pte"] as const };
 
-export const batchMode = pgEnum("batch_mode", ["in_person", "online", "hybrid"]);
+export const batchMode = { enumValues: ["in_person", "online", "hybrid"] as const };
 
-export const batchStatus = pgEnum("batch_status", [
+export const batchStatus = { enumValues: [
   "open",
   "filling_fast",
   "full",
   "closed",
   "completed",
-]);
+] as const };
 
-export const eventType = pgEnum("event_type", [
+export const eventType = { enumValues: [
   "seminar",
   "education_fair",
   "webinar",
   "workshop",
   "info_session",
-]);
+] as const };
 
-export const regStatus = pgEnum("reg_status", ["registered", "attended", "cancelled"]);
+export const regStatus = { enumValues: ["registered", "attended", "cancelled"] as const };
 
-export const contactMethod = pgEnum("contact_method", ["email", "phone", "whatsapp"]);
+export const contactMethod = { enumValues: ["email", "phone", "whatsapp"] as const };
 
-export const consultationStatus = pgEnum("consultation_status", [
+export const consultationStatus = { enumValues: [
   "pending",
   "confirmed",
   "completed",
   "cancelled",
   "no_show",
-]);
+] as const };
 
-export const enquiryStatus = pgEnum("enquiry_status", [
+export const enquiryStatus = { enumValues: [
   "new",
   "in_progress",
   "contacted",
   "converted",
   "closed",
   "spam",
-]);
+] as const };

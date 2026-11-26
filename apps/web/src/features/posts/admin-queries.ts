@@ -1,5 +1,6 @@
-import { and, asc, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, asc, count, eq, or, sql, type SQL } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { destinations, institutions, offices, postCategories, postTags, posts, services, tags } from "@goodluck/db/schema";
 import { scopedWhere, type Actor } from "@/lib/auth/rbac";
 import { asStatus, PAGE_SIZE, type EditorialFilters } from "@/lib/utils/admin-query";
@@ -9,7 +10,7 @@ function postWhere(actor: Actor, f: EditorialFilters) {
 
   if (f.q) {
     const like = `%${f.q}%`;
-    parts.push(or(ilike(posts.title, like), ilike(posts.slug, like), ilike(posts.excerpt, like)));
+    parts.push(or(caseInsensitiveLike(posts.title, like), caseInsensitiveLike(posts.slug, like), caseInsensitiveLike(posts.excerpt, like)));
   }
   const status = asStatus(f.status);
   if (status) parts.push(eq(posts.status, status));
@@ -40,7 +41,7 @@ export async function listAdminPosts(actor: Actor, f: EditorialFilters) {
       .leftJoin(postCategories, eq(posts.categoryId, postCategories.id))
       .leftJoin(offices, eq(posts.officeId, offices.id))
       .where(where)
-      .orderBy(desc(posts.publishedAt), asc(posts.title))
+      .orderBy(sql`${posts.publishedAt} desc nulls first`, asc(posts.title))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db.select({ n: count() }).from(posts).where(where),

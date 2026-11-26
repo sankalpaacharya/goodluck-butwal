@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { TAGS, cached } from "@/lib/cache";
 import { asc, eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { mediaAssets, offices, teamMembers } from "@goodluck/db/schema";
 import { mediaUrl } from "@/lib/utils/media-url";
 import type { OfficeId } from "@/config/site";

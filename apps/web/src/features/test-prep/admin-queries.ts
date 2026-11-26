@@ -1,5 +1,6 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, asc, count, desc, eq, gte, lte, or, type SQL } from "drizzle-orm";
+import { db } from "@/lib/database";
 import {
   offices,
   teamMembers,
@@ -23,7 +24,7 @@ function combine(parts: (SQL | undefined)[]) {
 export async function listAdminCourses(actor: Actor, f: CourseFilters) {
   const where = combine([
     scopedWhere(testPrepCourses, actor),
-    f.q ? or(ilike(testPrepCourses.name, `%${f.q}%`), ilike(testPrepCourses.slug, `%${f.q}%`)) : undefined,
+    f.q ? or(caseInsensitiveLike(testPrepCourses.name, `%${f.q}%`), caseInsensitiveLike(testPrepCourses.slug, `%${f.q}%`)) : undefined,
     f.status ? eq(testPrepCourses.status, f.status as "draft") : undefined,
     f.testType ? eq(testPrepCourses.testType, f.testType as "ielts") : undefined,
   ]);
@@ -120,7 +121,7 @@ const batchColumns = {
 export async function listAdminBatches(actor: Actor, f: BatchFilters) {
   const where = combine([
     scopedWhere(testPrepCourses, actor),
-    f.q ? ilike(testPrepBatches.batchName, `%${f.q}%`) : undefined,
+    f.q ? caseInsensitiveLike(testPrepBatches.batchName, `%${f.q}%`) : undefined,
     f.course ? eq(testPrepBatches.courseId, f.course) : undefined,
     f.status ? eq(testPrepBatches.status, f.status as "open") : undefined,
     f.mode ? eq(testPrepBatches.mode, f.mode as "online") : undefined,
@@ -202,9 +203,9 @@ function registrationWhere(actor: Actor, f: RegistrationFilters) {
     scopedWhere(testPrepCourses, actor),
     f.q
       ? or(
-          ilike(testPrepRegistrations.fullName, `%${f.q}%`),
-          ilike(testPrepRegistrations.email, `%${f.q}%`),
-          ilike(testPrepRegistrations.phone, `%${f.q}%`),
+          caseInsensitiveLike(testPrepRegistrations.fullName, `%${f.q}%`),
+          caseInsensitiveLike(testPrepRegistrations.email, `%${f.q}%`),
+          caseInsensitiveLike(testPrepRegistrations.phone, `%${f.q}%`),
         )
       : undefined,
     // The course list offers Registrations per course, and a registration reaches its course

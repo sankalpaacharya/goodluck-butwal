@@ -1,62 +1,70 @@
-import { boolean, date, index, jsonb, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { columnChecks, lengthCheck, utcNow, utcTimestamp } from "./columns";
 import { base, mediaAssets, publishing, users } from "./core";
 import { contentStatus } from "./enums";
 
-export const pages = pgTable("pages", {
+export const pages = sqliteTable("pages", {
   ...base,
   ...publishing,
   slug: text("slug").notNull().unique(),
-  parent: varchar("parent", { length: 20 }).notNull().default("about"),
+  parent: text("parent").notNull().default("about"),
   title: text("title").notNull(),
   intro: text("intro"),
   bodyHtml: text("body_html"),
-  blocks: jsonb("blocks"),
-  showInNav: boolean("show_in_nav").notNull().default(false),
-});
+  blocks: text("blocks", { mode: "json" }),
+  showInNav: integer("show_in_nav", { mode: "boolean" }).notNull().default(false),
+}, (t) => [
+  ...columnChecks("pages", t),
+  lengthCheck("pages_parent_length", t.parent, 20),
+]);
 
 // Developers add keys, the admin only ever edits values.
-export const uiStrings = pgTable(
+export const uiStrings = sqliteTable(
   "ui_strings",
   {
-    key: varchar("key", { length: 80 }).primaryKey(),
+    key: text("key").primaryKey().notNull(),
     value: text("value").notNull(),
     group: text("group").notNull(),
     label: text("label"),
     help: text("help"),
     updatedBy: text("updated_by").references(() => users.id),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: utcTimestamp("updated_at").notNull().default(utcNow),
   },
-  (t) => [index("ui_strings_group_idx").on(t.group)],
+  (t) => [
+    ...columnChecks("ui_strings", t),
+    lengthCheck("ui_strings_key_length", t.key, 80),index("ui_strings_group_idx").on(t.group)],
 );
 
 // The graphic carries its own words, so the title is both the admin label and the alt text.
 // Featured stories lead, then the most recently published.
-export const successStories = pgTable(
+export const successStories = sqliteTable(
   "success_stories",
   {
     ...base,
-    status: contentStatus("status").notNull().default("draft"),
-    publishedAt: timestamp("published_at", { withTimezone: true }),
+    status: text("status", { enum: contentStatus.enumValues }).notNull().default("draft"),
+    publishedAt: utcTimestamp("published_at"),
     title: text("title").notNull(),
-    imageId: uuid("image_id").references(() => mediaAssets.id),
-    isFeatured: boolean("is_featured").notNull().default(false),
+    imageId: text("image_id").references(() => mediaAssets.id),
+    isFeatured: integer("is_featured", { mode: "boolean" }).notNull().default(false),
   },
-  (t) => [index("success_stories_status_featured_idx").on(t.status, t.isFeatured, t.publishedAt)],
+  (t) => [
+    ...columnChecks("success_stories", t),index("success_stories_status_featured_idx").on(t.status, t.isFeatured, t.publishedAt)],
 );
 
 // A review Google already carries. reviewedOn is the month Google prints under the name, so the
 // day is never shown and never matters.
-export const reviews = pgTable(
+export const reviews = sqliteTable(
   "reviews",
   {
     ...base,
-    status: contentStatus("status").notNull().default("draft"),
-    publishedAt: timestamp("published_at", { withTimezone: true }),
+    status: text("status", { enum: contentStatus.enumValues }).notNull().default("draft"),
+    publishedAt: utcTimestamp("published_at"),
     name: text("name").notNull(),
-    avatarId: uuid("avatar_id").references(() => mediaAssets.id),
-    reviewedOn: date("reviewed_on").notNull(),
+    avatarId: text("avatar_id").references(() => mediaAssets.id),
+    reviewedOn: text("reviewed_on").notNull(),
     quote: text("quote").notNull(),
-    isFeatured: boolean("is_featured").notNull().default(false),
+    isFeatured: integer("is_featured", { mode: "boolean" }).notNull().default(false),
   },
-  (t) => [index("reviews_status_featured_idx").on(t.status, t.isFeatured, t.reviewedOn)],
+  (t) => [
+    ...columnChecks("reviews", t),index("reviews_status_featured_idx").on(t.status, t.isFeatured, t.reviewedOn)],
 );

@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { mediaAssets } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { requireOwnership, requirePermission } from "@/lib/auth/rbac";
-import { destroyAsset, getAsset } from "@/lib/integrations/cloudinary";
+import { destroyAsset, getAsset } from "@/lib/integrations/media-storage";
 import { assetByPublicId, findInRichText, findUsage, folderOf } from "@/features/media/queries";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -28,9 +28,6 @@ const record = z.object({
   altText: z.string().trim().max(300).optional(),
 });
 
-// Called once the browser has finished uploading straight to Cloudinary. The size, dimensions and
-// format are read back from Cloudinary rather than taken from the browser, which is the party that
-// just reported the upload.
 export async function recordUpload(input: unknown): Promise<Result> {
   const actor = await requireActor();
 
@@ -43,7 +40,7 @@ export async function recordUpload(input: unknown): Promise<Result> {
   if (existing) requireOwnership(actor, existing);
 
   const asset = await getAsset(data.resourceType, data.publicId);
-  if (!asset) return { ok: false, error: "Cloudinary has no file at that address." };
+  if (!asset) return { ok: false, error: "The stored file could not be found." };
 
   const columns = {
     filename: asset.filename,
@@ -63,7 +60,7 @@ export async function recordUpload(input: unknown): Promise<Result> {
     // uploaded. Nothing about browsing the library depends on it.
     await db.insert(mediaAssets).values({
       ...columns,
-      kind: "cloudinary",
+      kind: "r2",
       type: data.resourceType,
       cloudinaryPublicId: data.publicId,
       altText: data.altText || null,
@@ -77,8 +74,6 @@ export async function recordUpload(input: unknown): Promise<Result> {
   return { ok: true };
 }
 
-// Alt text lives on the reference row, because that is what the publish checks read. An asset
-// that only exists on Cloudinary gets its row here, the first time someone describes it.
 export async function describeImage(input: unknown): Promise<Result> {
   const actor = await requireActor();
   requirePermission(actor, "media", "update");
@@ -101,7 +96,7 @@ export async function describeImage(input: unknown): Promise<Result> {
       .where(eq(mediaAssets.id, existing.id));
   } else {
     await db.insert(mediaAssets).values({
-      kind: "cloudinary",
+      kind: "r2",
       type: "image",
       cloudinaryPublicId: data.publicId,
       filename: data.filename || data.publicId,

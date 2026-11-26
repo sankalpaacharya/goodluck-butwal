@@ -1,5 +1,6 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, asc, count, desc, eq, gte, lte, or, sql, type SQL } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { consultations, destinations, enquiries, offices, services } from "@goodluck/db/schema";
 import { scopedWhere, type Actor } from "@/lib/auth/rbac";
 
@@ -22,10 +23,10 @@ function enquiryWhere(actor: Actor, f: LeadFilters) {
     const like = `%${f.q}%`;
     parts.push(
       or(
-        ilike(enquiries.fullName, like),
-        ilike(enquiries.email, like),
-        ilike(enquiries.phone, like),
-        ilike(enquiries.referenceCode, like),
+        caseInsensitiveLike(enquiries.fullName, like),
+        caseInsensitiveLike(enquiries.email, like),
+        caseInsensitiveLike(enquiries.phone, like),
+        caseInsensitiveLike(enquiries.referenceCode, like),
       ),
     );
   }
@@ -122,10 +123,10 @@ function consultationWhere(actor: Actor, f: LeadFilters) {
     const like = `%${f.q}%`;
     parts.push(
       or(
-        ilike(consultations.fullName, like),
-        ilike(consultations.email, like),
-        ilike(consultations.phone, like),
-        ilike(consultations.referenceCode, like),
+        caseInsensitiveLike(consultations.fullName, like),
+        caseInsensitiveLike(consultations.email, like),
+        caseInsensitiveLike(consultations.phone, like),
+        caseInsensitiveLike(consultations.referenceCode, like),
       ),
     );
   }
@@ -167,7 +168,7 @@ export async function listConsultations(actor: Actor, f: LeadFilters) {
       .leftJoin(offices, eq(consultations.officeId, offices.id))
       .leftJoin(services, eq(consultations.serviceId, services.id))
       .where(where)
-      .orderBy(asc(consultations.preferredDate), asc(consultations.preferredTime))
+      .orderBy(sql`${consultations.preferredDate} asc nulls last`, sql`${consultations.preferredTime} asc nulls last`)
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db.select({ n: count() }).from(consultations).where(where),
@@ -198,5 +199,5 @@ export async function exportConsultations(actor: Actor, f: LeadFilters) {
     .leftJoin(offices, eq(consultations.officeId, offices.id))
     .leftJoin(services, eq(consultations.serviceId, services.id))
     .where(consultationWhere(actor, f))
-    .orderBy(asc(consultations.preferredDate));
+    .orderBy(sql`${consultations.preferredDate} asc nulls last`);
 }

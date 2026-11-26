@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+initOpenNextCloudflareForDev();
 
 // Names under /images and /brand are stable and the files behind them get replaced in place, so
 // "immutable" pinned the old bytes in every browser that had already loaded one. Revalidation
@@ -32,10 +35,10 @@ const csp = [
   "form-action 'self'",
   `script-src ${scriptSrc.join(" ")}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://res.cloudinary.com https://www.googletagmanager.com https://www.google-analytics.com",
-  "media-src 'self' blob: https://res.cloudinary.com",
+  "img-src 'self' data: blob: https://*.cloudflarestream.com https://www.googletagmanager.com https://www.google-analytics.com",
+  "media-src 'self' blob: https://*.cloudflarestream.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://res.cloudinary.com https://api.cloudinary.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com",
+  "connect-src 'self' https://*.cloudflarestream.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
   "worker-src 'self' blob:",
   "upgrade-insecure-requests",
@@ -45,7 +48,8 @@ const nextConfig: NextConfig = {
   // These run only on the server and are imported from many routes. Left to Next, each route
   // chunk gets its own copy of them. sanitize-html is not in the list: it is CommonJS and requires
   // htmlparser2 12, which is ESM only, so an external require of it throws on the deploy runtime.
-  serverExternalPackages: ["drizzle-orm", "@neondatabase/serverless", "nanoid", "zod"],
+  // Drizzle must stay bundled: external ESM makes the Workers proxy export an incompatible Promise.
+  serverExternalPackages: ["nanoid", "zod"],
   experimental: {
     // Turns on forbidden(), the only way a page can answer with a real 403 status.
     authInterrupts: true,

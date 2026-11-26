@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { asc, eq, like } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { serviceFaqs, services, uiStrings } from "@goodluck/db/schema";
 import { serviceArt } from "@/config/assets";
 import type { FaqItem } from "@/features/destinations/queries";

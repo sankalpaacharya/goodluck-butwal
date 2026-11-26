@@ -1,12 +1,12 @@
 import { and, count, eq, gte } from "drizzle-orm";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-import { db } from "@goodluck/db";
+import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
+import { db } from "@/lib/database";
 
 const MAX_PER_HOUR = 3;
 
 // Counted from the rows themselves, so there is no store to keep in sync across a restart.
 export async function overRateLimit(
-  table: PgTable & { ipHash: AnyPgColumn; createdAt: AnyPgColumn },
+  table: SQLiteTable & { ipHash: AnySQLiteColumn; createdAt: AnySQLiteColumn },
   ipHash: string,
 ) {
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);

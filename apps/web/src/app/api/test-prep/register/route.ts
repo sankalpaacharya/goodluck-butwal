@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, eq, lt, sql } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { testPrepBatches, testPrepRegistrations } from "@goodluck/db/schema";
 import { registerSchema } from "@/features/test-prep/validators";
 import { BATCH_FULL, registrationRefusal } from "@/features/test-prep/seats";

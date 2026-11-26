@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, count, eq, ne } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { users } from "@goodluck/db/schema";
 // The only place outside the auth route needing the full server: creating an account hashes.
 import { auth } from "@/lib/auth";

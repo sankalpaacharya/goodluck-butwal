@@ -5,13 +5,15 @@
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
+    "build:cloudflare": "pnpm --filter web build:cloudflare",
+    "preview:cloudflare": "pnpm --filter web preview:cloudflare",
+    "deploy:cloudflare": "pnpm --filter web deploy:cloudflare",
     "start": "pnpm --filter web start",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "db:migrate:dev": "pnpm --filter @goodluck/db migrate:dev",
     "db:migrate:prod": "pnpm --filter @goodluck/db migrate:prod",
-    "assets:upload": "pnpm --filter web assets:upload",
     "og:image": "pnpm --filter web og:image"
   },
   "devDependencies": {

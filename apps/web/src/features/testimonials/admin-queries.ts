@@ -1,12 +1,13 @@
-import { and, asc, count, desc, eq, ilike, type SQL } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { mediaAssets, reviews, successStories } from "@goodluck/db/schema";
 import { mediaUrl } from "@/lib/utils/media-url";
 import { asStatus, PAGE_SIZE, type AdminFilters } from "@/lib/utils/admin-query";
 
 function storyWhere(f: AdminFilters) {
   const parts: (SQL | undefined)[] = [];
-  if (f.q) parts.push(ilike(successStories.title, `%${f.q}%`));
+  if (f.q) parts.push(caseInsensitiveLike(successStories.title, `%${f.q}%`));
   const status = asStatus(f.status);
   if (status) parts.push(eq(successStories.status, status));
 
@@ -33,7 +34,7 @@ export async function listAdminSuccessStories(f: AdminFilters) {
       .from(successStories)
       .leftJoin(mediaAssets, eq(successStories.imageId, mediaAssets.id))
       .where(where)
-      .orderBy(desc(successStories.isFeatured), desc(successStories.publishedAt), desc(successStories.createdAt))
+      .orderBy(desc(successStories.isFeatured), sql`${successStories.publishedAt} desc nulls first`, desc(successStories.createdAt))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db.select({ n: count() }).from(successStories).where(where),
@@ -60,7 +61,7 @@ export async function getAdminSuccessStory(id: string) {
 
 function reviewWhere(f: AdminFilters) {
   const parts: (SQL | undefined)[] = [];
-  if (f.q) parts.push(ilike(reviews.name, `%${f.q}%`));
+  if (f.q) parts.push(caseInsensitiveLike(reviews.name, `%${f.q}%`));
   const status = asStatus(f.status);
   if (status) parts.push(eq(reviews.status, status));
 

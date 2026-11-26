@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
-import { db } from "@goodluck/db";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
+import { db } from "@/lib/database";
 import { courses, events, institutions, testPrepCourses } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { allow } from "@/lib/auth/guard";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 // Posts keep their own route because they render the full article template.
 const KINDS: Record<
   string,
-  { entity: Entity; table: PgTable; slug: PgColumn; title: PgColumn; body: PgColumn | null; status: PgColumn }
+  { entity: Entity; table: SQLiteTable; slug: SQLiteColumn; title: SQLiteColumn; body: SQLiteColumn | null; status: SQLiteColumn }
 > = {
   institution: { entity: "institutions", table: institutions, slug: institutions.slug, title: institutions.name, body: institutions.descriptionHtml, status: institutions.status },
   course: { entity: "courses", table: courses, slug: courses.slug, title: courses.name, body: courses.descriptionHtml, status: courses.status },

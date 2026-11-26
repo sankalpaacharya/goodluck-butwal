@@ -1,15 +1,16 @@
+import { setupD1Fixture } from "./fixture";
 import { test, expect } from "vitest";
 import { and, count, eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { courses, institutions } from "@goodluck/db/schema";
 import { listCourseFilterOptions, listCourses } from "@/features/courses/queries";
 import { PER_PAGE } from "@/features/courses/filters";
 
-const hasDb = Boolean(process.env.DATABASE_URL);
+setupD1Fixture();
 
 const sorted = (values: string[]) => [...values].sort((a, b) => a.localeCompare(b));
 
-test.runIf(hasDb)("the three filter lists come back separated and in order", async () => {
+test("the three filter lists come back separated and in order", async () => {
   const options = await listCourseFilterOptions();
 
   const slugs = [...options.destinations, ...options.categories, ...options.institutions].map((o) => o.slug);
@@ -19,7 +20,7 @@ test.runIf(hasDb)("the three filter lists come back separated and in order", asy
   expect(names).toEqual(sorted(names));
 });
 
-test.runIf(hasDb)("the window count matches a plain count of the same rows", async () => {
+test("the window count matches a plain count of the same rows", async () => {
   const { rows, total } = await listCourses({ page: 1 });
   const [plain] = await db
     .select({ value: count() })
@@ -31,7 +32,7 @@ test.runIf(hasDb)("the window count matches a plain count of the same rows", asy
   expect(rows.length).toBeLessThanOrEqual(PER_PAGE);
 });
 
-test.runIf(hasDb)("a page past the end returns nothing rather than throwing", async () => {
+test("a page past the end returns nothing rather than throwing", async () => {
   const { rows } = await listCourses({ page: 9999 });
   expect(rows).toEqual([]);
 });

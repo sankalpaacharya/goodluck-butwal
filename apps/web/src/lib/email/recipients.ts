@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { settings } from "@goodluck/db/schema";
 import { company } from "@/config/site";
 

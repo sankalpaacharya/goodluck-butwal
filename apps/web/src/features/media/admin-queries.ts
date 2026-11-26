@@ -1,5 +1,6 @@
-import { eq, inArray } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { mediaIdentity } from "@/lib/utils/media-url";
+import { eq, inArray, or } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { mediaAssets } from "@goodluck/db/schema";
 import type { PickedMedia } from "@/features/media/components/media-picker";
 
@@ -36,11 +37,10 @@ export async function mediaAlt(ids: (string | null | undefined)[]) {
 
 export async function mediaIdByPath(path: string) {
   if (!path) return null;
-  // Static rows are stored by path, Cloudinary ones by public id, which sits inside the URL.
-  const publicId = path.match(/\/upload\/[^/]+\/(.+)$/)?.[1];
+  const publicId = mediaIdentity(path);
   const [row] = await db
     .select({ id: mediaAssets.id })
     .from(mediaAssets)
-    .where(publicId ? eq(mediaAssets.cloudinaryPublicId, publicId) : eq(mediaAssets.staticPath, path));
+    .where(publicId ? or(eq(mediaAssets.cloudinaryPublicId, publicId), eq(mediaAssets.staticPath, path)) : eq(mediaAssets.staticPath, path));
   return row?.id ?? null;
 }

@@ -1,6 +1,7 @@
+import { caseInsensitiveLike } from "@/lib/database/search";
 import { NextResponse } from "next/server";
-import { and, desc, eq, ilike, or } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { and, desc, eq, or } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { mediaAssets } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     .from(mediaAssets)
     .where(
       and(
-        like ? or(ilike(mediaAssets.filename, like), ilike(mediaAssets.altText, like)) : undefined,
+        like ? or(caseInsensitiveLike(mediaAssets.filename, like), caseInsensitiveLike(mediaAssets.altText, like)) : undefined,
         type ? eq(mediaAssets.type, type) : undefined,
       ),
     )

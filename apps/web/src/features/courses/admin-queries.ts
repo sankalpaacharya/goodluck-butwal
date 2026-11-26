@@ -1,11 +1,12 @@
-import { asc, count, eq, ilike, or } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { asc, count, eq, or } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { courseCategories, courses, destinations, institutions } from "@goodluck/db/schema";
 import { combine, pageOf, PAGE_SIZE, type CatalogueFilters } from "@/lib/utils/admin-query";
 
 export async function listAdminCourses(f: CatalogueFilters) {
   const where = combine([
-    f.q ? or(ilike(courses.name, `%${f.q}%`), ilike(courses.slug, `%${f.q}%`)) : undefined,
+    f.q ? or(caseInsensitiveLike(courses.name, `%${f.q}%`), caseInsensitiveLike(courses.slug, `%${f.q}%`)) : undefined,
     f.status ? eq(courses.status, f.status as "draft") : undefined,
     f.institution ? eq(courses.institutionId, f.institution) : undefined,
     f.category ? eq(courses.categoryId, f.category) : undefined,

@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach } from "vitest";
 
 const rows = vi.hoisted(() => ({ current: [] as { from: string; to: string; status: number }[], calls: 0 }));
 
-vi.mock("@goodluck/db", () => ({
+vi.mock("@/lib/database", () => ({
   db: {
     select: () => ({
       from: () => ({

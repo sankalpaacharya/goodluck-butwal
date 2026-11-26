@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { and, eq, inArray } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { pages } from "@goodluck/db/schema";
 import { csrArt } from "@/config/assets";
 

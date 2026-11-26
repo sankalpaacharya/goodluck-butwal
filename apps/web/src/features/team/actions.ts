@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { TAGS, invalidate, revalidateSitemap } from "@/lib/cache";
 import { eq, inArray } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { redirects, teamMembers } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { can, requireOwnership, requirePermission, seesAllOffices, type Actor } from "@/lib/auth/rbac";

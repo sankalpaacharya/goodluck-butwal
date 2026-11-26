@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { TAGS, cached } from "@/lib/cache";
-import { asc, desc, eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { mediaAssets, reviews, successStories } from "@goodluck/db/schema";
 import { mediaUrl } from "@/lib/utils/media-url";
 import { formatMonth } from "@/lib/utils/datetime";
@@ -22,7 +22,7 @@ const listSuccessStoriesUncached = cached(async (): Promise<SuccessStory[]> => {
     .from(successStories)
     .leftJoin(mediaAssets, eq(successStories.imageId, mediaAssets.id))
     .where(eq(successStories.status, "published"))
-    .orderBy(desc(successStories.isFeatured), desc(successStories.publishedAt), desc(successStories.createdAt));
+    .orderBy(desc(successStories.isFeatured), sql`${successStories.publishedAt} desc nulls first`, desc(successStories.createdAt));
 
   return rows
     .map((row) => ({ id: row.id, image: mediaUrl(row, 640), alt: row.title }))

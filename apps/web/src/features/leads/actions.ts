@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { consultations, enquiries, offices, services } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { requireOwnership, requirePermission } from "@/lib/auth/rbac";

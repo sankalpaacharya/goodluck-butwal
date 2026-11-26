@@ -22,7 +22,6 @@ export function plainError(message: string | undefined, type: ResourceType) {
   if (message.includes("ships with the site")) {
     return `This ${noun} is part of the site design, so only a developer can change it.`;
   }
-  if (message.includes("Cloudinary")) return `That file was refused. Check the format and try again.`;
   return message;
 }
 

@@ -1,5 +1,6 @@
-import { and, asc, count, desc, eq, ilike, or, sum, type SQL } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, asc, count, desc, eq, or, sum, type SQL } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { eventRegistrations, events, offices } from "@goodluck/db/schema";
 import { scopedWhere, type Actor } from "@/lib/auth/rbac";
 import { contentStatuses } from "@/lib/validators/fields";
@@ -23,7 +24,7 @@ function eventWhere(actor: Actor, f: EventFilters) {
 
   if (f.q) {
     const like = `%${f.q}%`;
-    parts.push(or(ilike(events.title, like), ilike(events.slug, like), ilike(events.summary, like)));
+    parts.push(or(caseInsensitiveLike(events.title, like), caseInsensitiveLike(events.slug, like), caseInsensitiveLike(events.summary, like)));
   }
   if (contentStatuses.includes(f.status as Status)) parts.push(eq(events.status, f.status as Status));
   if (eventTypes.includes(f.type as "seminar")) parts.push(eq(events.eventType, f.type as "seminar"));
@@ -119,9 +120,9 @@ function registrationWhere(actor: Actor, f: EventFilters) {
     const like = `%${f.q}%`;
     parts.push(
       or(
-        ilike(eventRegistrations.fullName, like),
-        ilike(eventRegistrations.email, like),
-        ilike(eventRegistrations.phone, like),
+        caseInsensitiveLike(eventRegistrations.fullName, like),
+        caseInsensitiveLike(eventRegistrations.email, like),
+        caseInsensitiveLike(eventRegistrations.phone, like),
       ),
     );
   }

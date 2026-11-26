@@ -1,5 +1,12 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
+import type { D1Database } from "@cloudflare/workers-types";
+import { drizzle } from "drizzle-orm/d1";
 
-// Neon HTTP driver has no pooling, so a long-lived pool would keep compute awake.
-export const db = drizzle(neon(process.env.DATABASE_URL!));
+export type {
+  D1Database as DatabaseBinding,
+  D1PreparedStatement as DatabaseStatement,
+  D1Result as DatabaseResult,
+} from "@cloudflare/workers-types";
+
+export function createDatabase(binding: D1Database) {
+  return drizzle(binding);
+}

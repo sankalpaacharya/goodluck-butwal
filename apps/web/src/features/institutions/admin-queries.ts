@@ -1,5 +1,6 @@
-import { asc, count, eq, ilike, or } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { asc, count, eq, or } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { courses, destinations, institutionImages, institutions, mediaAssets, partners } from "@goodluck/db/schema";
 import { combine, pageOf, PAGE_SIZE, type CatalogueFilters } from "@/lib/utils/admin-query";
 import type { PickedMedia } from "@/features/media/components/media-picker";
@@ -8,9 +9,9 @@ export async function listAdminInstitutions(f: CatalogueFilters) {
   const where = combine([
     f.q
       ? or(
-          ilike(institutions.name, `%${f.q}%`),
-          ilike(institutions.slug, `%${f.q}%`),
-          ilike(institutions.country, `%${f.q}%`),
+          caseInsensitiveLike(institutions.name, `%${f.q}%`),
+          caseInsensitiveLike(institutions.slug, `%${f.q}%`),
+          caseInsensitiveLike(institutions.country, `%${f.q}%`),
         )
       : undefined,
     f.status ? eq(institutions.status, f.status as "draft") : undefined,

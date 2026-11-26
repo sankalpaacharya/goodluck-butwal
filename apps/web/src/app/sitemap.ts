@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import {
   courses,
   destinations,

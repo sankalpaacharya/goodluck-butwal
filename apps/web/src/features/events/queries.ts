@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { and, asc, eq, sum } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { eventRegistrations, events, mediaAssets, offices } from "@goodluck/db/schema";
 import { mediaUrl } from "@/lib/utils/media-url";
 import { eventTypeLabels, type EventType } from "@/config/content-meta";

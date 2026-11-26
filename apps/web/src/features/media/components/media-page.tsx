@@ -16,7 +16,6 @@ const COPY = {
   video: { title: "Videos", many: "videos", description: "Videos you can use across the website." },
 } as const;
 
-// Cloudinary is a network call away, so a library outage lands here rather than on the whole page.
 async function load(resourceType: ResourceType, q: string, cursor?: string) {
   try {
     const { assets, total, cursor: next } = await listLibrary({ resourceType, q, cursor });
@@ -80,9 +79,6 @@ export function MediaPage({
 }) {
   const copy = COPY[resourceType];
   const q = params.q ?? "";
-  // The library pages forward, one Cloudinary cursor at a time. The cursor rides in "page"
-  // because that is the only key FilterBar clears when the search changes, and a cursor taken
-  // from one search is meaningless under the next.
   const cursor = params.page;
 
   return (

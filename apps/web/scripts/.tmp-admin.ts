@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { users } from "@goodluck/db/schema";
 import { eq } from "drizzle-orm";
 async function main() {

@@ -1,14 +1,12 @@
+import { setupD1Fixture } from "./fixture";
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 
-// The route modules open a database client as they load, so they are imported inside the tests
-// and only where a connection string exists.
-const hasDb = Boolean(process.env.DATABASE_URL);
+setupD1Fixture();
 
 let fetchMock: ReturnType<typeof vi.fn>;
 let turnstilePasses = true;
 
-// Neon speaks over fetch as well, so only the two outbound services are answered here and
-// everything else goes to the real network.
+// Only outbound email and bot verification are intercepted; D1 remains local.
 beforeEach(() => {
   process.env.RESEND_API_KEY = "re_test_key";
   process.env.RESEND_FROM_EMAIL = "Goodluck <hello@example.com>";
@@ -51,7 +49,7 @@ const ROUTES = [
 // Every route parses before it does anything else, so a bad payload must not reach the database
 // or Resend. Nothing here is mocked away: the request genuinely stops at the schema.
 for (const [name, load] of ROUTES) {
-  test.runIf(hasDb)(`an invalid ${name} is refused and sends no email`, async () => {
+  test(`an invalid ${name} is refused and sends no email`, async () => {
     const { POST } = await load();
     const response = await POST(post({ fullName: "" }));
 
@@ -61,7 +59,7 @@ for (const [name, load] of ROUTES) {
   });
 }
 
-test.runIf(hasDb)("an invalid event registration is refused and sends no email", async () => {
+test("an invalid event registration is refused and sends no email", async () => {
   const { POST } = await import("@/app/api/events/[id]/register/route");
   const response = await POST(post({ fullName: "" }), { params: Promise.resolve({ id: "not-a-uuid" }) });
 
@@ -69,7 +67,7 @@ test.runIf(hasDb)("an invalid event registration is refused and sends no email",
   expect(resendCalls()).toHaveLength(0);
 });
 
-test.runIf(hasDb)("a submission that fails the bot check is refused before any email", async () => {
+test("a submission that fails the bot check is refused before any email", async () => {
   // Turnstile only runs when it is configured, so the key is set to reach that gate at all.
   process.env.TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA";
   turnstilePasses = false;

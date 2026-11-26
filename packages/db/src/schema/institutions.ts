@@ -1,70 +1,81 @@
-import { boolean, char, index, integer, numeric, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { arrayCheck, columnChecks, decimalMoney, lengthCheck, moneyCheck } from "./columns";
 import { base, mediaAssets, publishing } from "./core";
 import { qualificationLevel } from "./enums";
 import { destinations } from "./destinations";
 
-export const institutions = pgTable(
+export const institutions = sqliteTable(
   "institutions",
   {
     ...base,
     ...publishing,
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
-    logoId: uuid("logo_id").references(() => mediaAssets.id),
-    destinationId: uuid("destination_id").references(() => destinations.id),
+    logoId: text("logo_id").references(() => mediaAssets.id),
+    destinationId: text("destination_id").references(() => destinations.id),
     country: text("country"),
     city: text("city"),
     websiteUrl: text("website_url"),
     descriptionHtml: text("description_html"),
-    isPartner: boolean("is_partner").notNull().default(false),
-    isFeatured: boolean("is_featured").notNull().default(false),
+    isPartner: integer("is_partner", { mode: "boolean" }).notNull().default(false),
+    isFeatured: integer("is_featured", { mode: "boolean" }).notNull().default(false),
   },
-  (t) => [index("institutions_destination_status_idx").on(t.destinationId, t.status)],
+  (t) => [
+    ...columnChecks("institutions", t),index("institutions_destination_status_idx").on(t.destinationId, t.status)],
 );
 
-export const institutionImages = pgTable("institution_images", {
+export const institutionImages = sqliteTable("institution_images", {
   ...base,
-  institutionId: uuid("institution_id")
+  institutionId: text("institution_id")
     .notNull()
     .references(() => institutions.id, { onDelete: "cascade" }),
-  mediaId: uuid("media_id")
+  mediaId: text("media_id")
     .notNull()
     .references(() => mediaAssets.id),
   caption: text("caption"),
   sortOrder: integer("sort_order").notNull().default(0),
-});
+}, (t) => [
+  ...columnChecks("institution_images", t),
+]);
 
-export const courseCategories = pgTable("course_categories", {
+export const courseCategories = sqliteTable("course_categories", {
   ...base,
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
-});
+}, (t) => [
+  ...columnChecks("course_categories", t),
+]);
 
-export const courses = pgTable(
+export const courses = sqliteTable(
   "courses",
   {
     ...base,
     ...publishing,
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
-    institutionId: uuid("institution_id")
+    institutionId: text("institution_id")
       .notNull()
       .references(() => institutions.id, { onDelete: "cascade" }),
-    destinationId: uuid("destination_id").references(() => destinations.id),
+    destinationId: text("destination_id").references(() => destinations.id),
     country: text("country"),
-    qualificationLevel: qualificationLevel("qualification_level"),
-    categoryId: uuid("category_id").references(() => courseCategories.id),
+    qualificationLevel: text("qualification_level", { enum: qualificationLevel.enumValues }),
+    categoryId: text("category_id").references(() => courseCategories.id),
     durationMonths: integer("duration_months"),
     durationLabel: text("duration_label"),
-    intakes: text("intakes").array(),
-    tuitionFeeMin: numeric("tuition_fee_min", { precision: 12, scale: 2 }),
-    tuitionFeeMax: numeric("tuition_fee_max", { precision: 12, scale: 2 }),
-    tuitionCurrency: char("tuition_currency", { length: 3 }),
+    intakes: text("intakes", { mode: "json" }).$type<string[]>(),
+    tuitionFeeMin: decimalMoney("tuition_fee_min"),
+    tuitionFeeMax: decimalMoney("tuition_fee_max"),
+    tuitionCurrency: text("tuition_currency"),
     descriptionHtml: text("description_html"),
     entryRequirementsHtml: text("entry_requirements_html"),
   },
   (t) => [
+    ...columnChecks("courses", t),
+    lengthCheck("courses_tuition_currency_length", t.tuitionCurrency, 3),
+    moneyCheck("courses_tuition_fee_min_decimal", t.tuitionFeeMin),
+    moneyCheck("courses_tuition_fee_max_decimal", t.tuitionFeeMax),
+    arrayCheck("courses_intakes_array", t.intakes),
     index("courses_institution_idx").on(t.institutionId),
     index("courses_destination_level_category_idx").on(
       t.destinationId,

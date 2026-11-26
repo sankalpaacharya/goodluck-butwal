@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { redirects } from "@goodluck/db/schema";
 
 type Rule = { to: string; status: number };

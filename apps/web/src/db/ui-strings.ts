@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { uiStrings } from "@goodluck/db/schema";
 import { TAGS, cached } from "@/lib/cache";
 

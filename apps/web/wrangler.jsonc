@@ -1,0 +1,76 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "goodluck",
+  "account_id": "7877c8475bde5e0ffbcbac50140677d3",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "goodluck.services/*",
+      "zone_id": "5721f7c991788b4f19c3d82a7d80a3c7"
+    }
+  ],
+  "preview_urls": false,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "goodluck"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "goodluck-cache"
+    },
+    {
+      "binding": "MEDIA",
+      "bucket_name": "goodluck-media"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "NEXT_CACHE_DO_QUEUE",
+        "class_name": "DOQueueHandler"
+      },
+      {
+        "name": "NEXT_TAG_CACHE_DO_SHARDED",
+        "class_name": "DOShardedTagCache"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "DOQueueHandler",
+        "DOShardedTagCache"
+      ]
+    }
+  ],
+  "stream": {
+    "binding": "STREAM",
+    "remote": false
+  },
+  "images": {
+    "binding": "IMAGES",
+    "remote": false
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "goodluck",
+      "migrations_dir": "../../packages/db/migrations-d1",
+      "database_id": "5e6e6c2f-6b56-416a-9ba9-38da882a5036"
+    }
+  ]
+}

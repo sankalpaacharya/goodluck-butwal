@@ -10,5 +10,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.{ts,tsx,mts,mjs}"],
     setupFiles: ["tests/setup.ts"],
+    maxWorkers: 1,
+    fileParallelism: false,
   },
 });

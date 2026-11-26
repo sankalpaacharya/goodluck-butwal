@@ -5,7 +5,7 @@ import { breadcrumbs } from "@/lib/seo/schema";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { cache } from "react";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { pages } from "@goodluck/db/schema";
 import { InnerHero } from "@/components/shared/inner";
 

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { TAGS, invalidate, revalidateSitemap } from "@/lib/cache";
 import { count, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { offices, redirects, testPrepBatches, testPrepCourses, testPrepRegistrations } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { can, requireOwnership, requirePermission } from "@/lib/auth/rbac";

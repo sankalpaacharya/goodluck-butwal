@@ -1,5 +1,5 @@
 import { eq, isNull, or, type SQL } from "drizzle-orm";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 export type UserRole = "admin" | "member";
 export type Action = "create" | "read" | "update" | "delete" | "publish" | "export";
@@ -86,7 +86,7 @@ export function requirePermission(user: Actor, entity: Entity, action: Action): 
 export const seesAllOffices = (user: Actor) => user.role === "admin" || !user.officeId;
 
 export function scopedWhere(
-  table: PgTable & { officeId: AnyPgColumn },
+  table: SQLiteTable & { officeId: AnySQLiteColumn },
   user: Actor,
 ): SQL | undefined {
   if (seesAllOffices(user)) return undefined;

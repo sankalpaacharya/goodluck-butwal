@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { TAGS, cached } from "@/lib/cache";
 import { and, asc, desc, eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { destinations, institutionImages, institutions, mediaAssets } from "@goodluck/db/schema";
 import { mediaUrl } from "@/lib/utils/media-url";
 

@@ -1,6 +1,6 @@
 import { test, expect, vi } from "vitest";
 
-vi.mock("@goodluck/db", () => ({ db: {} }));
+vi.mock("@/lib/database", () => ({ db: {} }));
 
 const { toJsonLd, organization, webSite, article, blog, person, event, localBusiness, breadcrumbs, faqPage } =
   await import("@/lib/seo/schema");

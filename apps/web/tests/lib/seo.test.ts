@@ -1,6 +1,6 @@
 import { test, expect, vi } from "vitest";
 
-vi.mock("@goodluck/db", () => ({ db: {} }));
+vi.mock("@/lib/database", () => ({ db: {} }));
 
 const { seo } = await import("@/config/site");
 const { buildMetadataFrom, absoluteUrl, TITLE_SUFFIX } = await import("@/lib/seo");

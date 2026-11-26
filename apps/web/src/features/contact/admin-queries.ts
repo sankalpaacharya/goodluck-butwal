@@ -1,5 +1,5 @@
 import { asc } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { offices } from "@goodluck/db/schema";
 import { allSettings } from "@/db/settings";
 

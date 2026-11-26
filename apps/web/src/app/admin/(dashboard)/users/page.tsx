@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { UserCog } from "lucide-react";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { offices, users } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { allow } from "@/lib/auth/guard";

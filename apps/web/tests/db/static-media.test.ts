@@ -1,3 +1,4 @@
+import { setupD1Fixture } from "./fixture";
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { assetUrl } from "@/lib/utils/media-url";
@@ -5,7 +6,7 @@ import { listDestinations } from "@/features/destinations/queries";
 import { listServices } from "@/features/services/queries";
 import { getAboutContent } from "@/features/pages/queries";
 
-const hasDb = Boolean(process.env.DATABASE_URL);
+setupD1Fixture();
 
 test("no query outside the CMS sections reads media_assets", () => {
   for (const path of [
@@ -18,7 +19,7 @@ test("no query outside the CMS sections reads media_assets", () => {
   }
 });
 
-test.runIf(hasDb)("destination, service and CSR artwork comes back ready for cloudinary", async () => {
+test("destination, service and CSR artwork resolves through the media catalog", async () => {
   const [destinations, services, about] = await Promise.all([listDestinations(), listServices(), getAboutContent()]);
 
   const refs = [
@@ -29,10 +30,10 @@ test.runIf(hasDb)("destination, service and CSR artwork comes back ready for clo
 
   expect(refs.length).toBeGreaterThan(0);
   expect(refs.filter((ref) => !/^\/(images|videos)\//.test(ref))).toEqual([]);
-  expect(refs.every((ref) => assetUrl(ref).startsWith("https://res.cloudinary.com/"))).toBe(true);
+  expect(refs.every((ref) => assetUrl(ref).startsWith("/media/image/"))).toBe(true);
 });
 
-test.runIf(hasDb)("every published destination and service has artwork shipped for its slug", async () => {
+test("every published destination and service has artwork shipped for its slug", async () => {
   const [destinations, services] = await Promise.all([listDestinations(), listServices()]);
   expect(destinations.every((d) => d.flag && d.card)).toBe(true);
   expect(destinations.filter((d) => d.hasPage).every((d) => d.hero)).toBe(true);

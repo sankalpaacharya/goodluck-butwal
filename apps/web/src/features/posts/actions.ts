@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { TAGS, invalidate, revalidateSitemap } from "@/lib/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { postTags, posts, redirects } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { can, requireOwnership, requirePermission } from "@/lib/auth/rbac";
@@ -199,7 +199,7 @@ export async function archivePost(input: unknown): Promise<Result> {
 }
 
 type ImageResult =
-  | { ok: true; data: { id: string; kind: "static" | "cloudinary"; staticPath: string | null; cloudinaryPublicId: string | null; filename: string | null; altText: string | null } }
+  | { ok: true; data: { id: string; kind: "static" | "cloudinary" | "r2"; staticPath: string | null; cloudinaryPublicId: string | null; filename: string | null; altText: string | null } }
   | { ok: false; error: string };
 
 // The body editor inserts pictures by media library id, so it needs the row behind the id.

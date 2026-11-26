@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ImageIcon, Search, Trash2, Video } from "lucide-react";
-import { mediaUrl } from "@/lib/utils/media-url";
+import { assetId, deliveryUrl, mediaUrl } from "@/lib/utils/media-url";
 import { Button } from "@/components/ui/admin/button";
 import {
   Dialog,
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/admin/skeleton";
 
 export type PickedMedia = {
   id: string;
-  kind: "static" | "cloudinary";
+  kind: "static" | "cloudinary" | "r2";
   staticPath: string | null;
   cloudinaryPublicId: string | null;
   filename: string | null;
@@ -35,7 +35,7 @@ function Thumb({
   className: string;
   width?: number;
 }) {
-  if (type === "video") return <video src={mediaUrl(item, width)} className={className} muted playsInline />;
+  if (type === "video") return <video src={deliveryUrl("video", item.cloudinaryPublicId ?? assetId(item.staticPath ?? ""))} className={className} muted playsInline />;
   return <img src={mediaUrl(item, width)} alt={item.altText ?? ""} className={className} />;
 }
 

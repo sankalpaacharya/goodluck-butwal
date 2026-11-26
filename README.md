@@ -41,8 +41,8 @@ lead to the right office. Staff manage it all from a built-in admin panel at `/a
 - **Admin panel** at `/admin`. Staff sign in with email and password. Roles scope what each
   person can see and edit: an admin manages users, a member does everything else, and a member
   with an office only sees that office.
-- **Media.** Uploads go to Cloudinary. The static images under `public/` are served through the
-  same CDN with automatic format and size.
+- **Media.** Originals live in private Cloudflare R2. Images use Cloudflare Images transformations;
+  videos use Cloudflare Stream for adaptive playback.
 
 ---
 
@@ -53,14 +53,14 @@ lead to the right office. Staff manage it all from a built-in admin panel at `/a
 | Framework       | ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js) ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white) |
 | Language        | ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)                                                        |
 | Styling         | ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)                                                     |
-| Database        | ![Neon](https://img.shields.io/badge/Neon-Postgres-00E599?logo=postgresql&logoColor=white)                                                               |
+| Database        | ![Cloudflare D1](https://img.shields.io/badge/Cloudflare-D1-F6821F?logo=cloudflare&logoColor=white)                                                               |
 | ORM             | ![Drizzle](https://img.shields.io/badge/Drizzle-ORM-C5F74F?logo=drizzle&logoColor=white)                                                                 |
 | Auth            | ![Better Auth](https://img.shields.io/badge/Better_Auth-email_%2B_password-000000)                                                                       |
-| Media           | ![Cloudinary](https://img.shields.io/badge/Cloudinary-images_%2B_video-3448C5?logo=cloudinary&logoColor=white)                                           |
+| Media           | Cloudflare R2, Images and Stream                                           |
 | Email           | ![Resend](https://img.shields.io/badge/Resend-transactional-000000?logo=resend&logoColor=white)                                                          |
 | Bot protection  | ![Cloudflare](https://img.shields.io/badge/Cloudflare-Turnstile-F6821F?logo=cloudflare&logoColor=white)                                                  |
 | Backups         | ![Cloudflare R2](https://img.shields.io/badge/Cloudflare-R2-F6821F?logo=cloudflare&logoColor=white) <br />*Not working right now*                         |
-| Hosting         | ![Vercel](https://img.shields.io/badge/Vercel-deploy-000000?logo=vercel&logoColor=white)                                                                 |
+| Hosting         | Cloudflare Workers with OpenNext                                                                 |
 | Editor          | ![Tiptap](https://img.shields.io/badge/Tiptap-rich_text-000000)                                                                                          |
 | Motion          | ![Motion](https://img.shields.io/badge/Motion-animations-FF0080) ![Lenis](https://img.shields.io/badge/Lenis-smooth_scroll-000000)                       |
 | Icons           | ![Lucide](https://img.shields.io/badge/Lucide-icons-F56565?logo=lucide&logoColor=white)                                                                  |
@@ -73,7 +73,7 @@ lead to the right office. Staff manage it all from a built-in admin panel at `/a
 
 ```
 apps/web/        the Next.js app: routes, features, components, tests
-packages/db/     @goodluck/db: schema, Neon client, migrations
+packages/db/     @goodluck/db: SQLite schema, D1 client, migrations
 ```
 
 `apps/web/src/features/` holds one folder per business area, each with its public queries,
@@ -84,17 +84,20 @@ for the database.
 
 ## Running it locally
 
-Needs Node 22, pnpm 11 and a Neon branch for development.
+Use Node 24 and pnpm 11. Database development uses local D1.
 
 ```bash
 pnpm install
-cp apps/web/.env.example apps/web/.env.local   # then fill it in, DATABASE_URL being your dev branch
-pnpm db:migrate:dev                            # apply every migration to that branch
+cp apps/web/.env.example apps/web/.env.local   # fill in local service credentials
+pnpm db:migrate:dev                            # apply the local SQLite baseline
 pnpm dev
 ```
 
-The app talks Neon's HTTP protocol, so there is no local Postgres. Development and production run
-the same driver and the same client code against different branches of the same database.
+Wrangler provides local D1 bindings. Production uses the dedicated remote D1 database.
+Local migrations do not copy production data. Public pages expect existing business content;
+a schema alone cannot render the full site. Use an authorized private snapshot for realistic
+development. CI uses synthetic content in its disposable local database. Media bindings and deployment requirements
+are documented in [the Cloudflare guide](docs/cloudflare.md).
 
 ---
 
@@ -105,22 +108,26 @@ All of these run from the repository root.
 | Command                  | What it does                                                              |
 | ------------------------ | ------------------------------------------------------------------------- |
 | `pnpm dev`             | Development server                                                        |
-| `pnpm build`           | Production build, the same one Vercel runs                                |
+| `pnpm build`           | Next.js production build                                |
 | `pnpm typecheck`       | Types only, across both packages                                          |
 | `pnpm lint`            | ESLint                                                                    |
-| `pnpm test`            | Vitest. Database tests stand aside when`DATABASE_URL` is unset          |
+| `pnpm test`            | Vitest, including disposable local D1 fixtures          |
 | `pnpm db:migrate:dev`  | Apply every migration to the local database                               |
-| `pnpm db:migrate:prod` | Apply pending migrations to production (by hand, with`.env.production`) |
-| `pnpm assets:upload`   | Push`public/` images to Cloudinary. `--force` overwrites              |
+| `pnpm db:migrate:prod` | Apply reviewed pending D1 migrations remotely |
+| `pnpm build:cloudflare` | Build the OpenNext Workers artifact |
+| `pnpm preview:cloudflare` | Preview that artifact in Workers locally |
+| `pnpm deploy:cloudflare` | Deploy the verified Workers artifact |
 
 ---
 
 ## Deploying
 
-Push to `main`. Vercel builds and releases the app from `apps/web`. Database changes are applied
-by hand with `pnpm db:migrate:prod` (migrate before pushing code that needs it). CI runs
-typecheck, lint, tests and a build on every pull request against the database named by the
-`TEST_DATABASE_URL` secret.
+Cloudflare Workers deployment uses OpenNext and Wrangler. Follow [the deployment guide](docs/cloudflare.md)
+for private runtime secrets, data verification and deployment. Public pages and the CAPTCHA check
+are live on Cloudflare Workers. The migration is not complete: six videos stay unavailable until
+Cloudflare Stream accepts uploads. The previous Vercel deployment and source services are preserved
+for rollback. `apps/web/vercel.json` turns off Vercel git deployments from `main`, so pushes do not
+rebuild that preserved project. Do not use a push as a production release.
 
 ---
 

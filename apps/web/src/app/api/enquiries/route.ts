@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { destinations, enquiries, offices, services } from "@goodluck/db/schema";
 import { enquirySchema } from "@/features/leads/validators";
 import { verifyTurnstile } from "@/lib/security/turnstile";

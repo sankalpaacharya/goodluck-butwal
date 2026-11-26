@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { mediaAssets, postCategories, posts } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { allow } from "@/lib/auth/guard";

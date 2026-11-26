@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { pages } from "@goodluck/db/schema";
 import { requireActor } from "@/lib/auth/session";
 import { requirePermission } from "@/lib/auth/rbac";

@@ -1,11 +1,12 @@
-import { and, asc, count, eq, ilike, type SQL } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { caseInsensitiveLike } from "@/lib/database/search";
+import { and, asc, count, eq, type SQL } from "drizzle-orm";
+import { db } from "@/lib/database";
 import { partners } from "@goodluck/db/schema";
 import { asStatus, PAGE_SIZE, type AdminFilters } from "@/lib/utils/admin-query";
 
 function partnerWhere(f: AdminFilters) {
   const parts: (SQL | undefined)[] = [];
-  if (f.q) parts.push(ilike(partners.name, `%${f.q}%`));
+  if (f.q) parts.push(caseInsensitiveLike(partners.name, `%${f.q}%`));
   const status = asStatus(f.status);
   if (status) parts.push(eq(partners.status, status));
 

@@ -9,16 +9,18 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "migrate:dev": "node --env-file=../../apps/web/.env.local node_modules/drizzle-kit/bin.cjs migrate",
-    "migrate:prod": "node --env-file=../../apps/web/.env.production node_modules/drizzle-kit/bin.cjs migrate"
+    "test": "node ../../apps/web/node_modules/tsx/dist/cli.mjs --test tests/*.test.ts",
+    "migrate:dev": "pnpm --filter web exec wrangler d1 migrations apply DB --local",
+    "migrate:prod": "pnpm --filter web exec wrangler d1 migrations apply DB --remote"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.1.0",
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^4",
     "@types/node": "^20",
     "drizzle-kit": "^0.31.10",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@neondatabase/serverless": "^1.1.0"
   }
 }

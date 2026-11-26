@@ -5,7 +5,7 @@ import { buildMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/shared/json-ld";
 import { breadcrumbs, person } from "@/lib/seo/schema";
 import { and, eq } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { mediaAssets, offices, teamMembers } from "@goodluck/db/schema";
 import { listTeam } from "@/features/team/queries";
 import { Appear } from "@/components/ui/appear";

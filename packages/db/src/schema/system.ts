@@ -1,32 +1,28 @@
-import {
-  boolean,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  varchar,
-} from "drizzle-orm/pg-core";
+import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { columnChecks, lengthCheck, utcNow, utcTimestamp } from "./columns";
 import { base, users } from "./core";
 
 // Key-value by design: the admin edits values, so a row per setting beats a wide table.
-export const settings = pgTable("settings", {
-  key: varchar("key", { length: 80 }).primaryKey(),
-  value: jsonb("value"),
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey().notNull(),
+  value: text("value", { mode: "json" }),
   updatedBy: text("updated_by").references(() => users.id),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  updatedAt: utcTimestamp("updated_at").notNull().default(utcNow),
+}, (t) => [
+  ...columnChecks("settings", t),
+  lengthCheck("settings_key_length", t.key, 80),
+]);
 
-export const redirects = pgTable(
+export const redirects = sqliteTable(
   "redirects",
   {
     ...base,
     fromPath: text("from_path").notNull().unique(),
     toPath: text("to_path").notNull(),
     statusCode: integer("status_code").notNull().default(301),
-    isActive: boolean("is_active").notNull().default(true),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     note: text("note"),
   },
-  (t) => [uniqueIndex("redirects_from_path_idx").on(t.fromPath)],
+  (t) => [
+    ...columnChecks("redirects", t),uniqueIndex("redirects_from_path_idx").on(t.fromPath)],
 );

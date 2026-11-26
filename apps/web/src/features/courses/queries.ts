@@ -1,8 +1,9 @@
+import { caseInsensitiveLike } from "@/lib/database/search";
 import { cache } from "react";
 import { TAGS, cached } from "@/lib/cache";
-import { and, asc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
-import { unionAll } from "drizzle-orm/pg-core";
-import { db } from "@goodluck/db";
+import { and, asc, eq, or, sql, type SQL } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/sqlite-core";
+import { db } from "@/lib/database";
 import { courseCategories, courses, destinations, institutions, mediaAssets } from "@goodluck/db/schema";
 import { offsetOf, PER_PAGE, type CourseQuery } from "@/features/courses/filters";
 import { mediaUrl } from "@/lib/utils/media-url";
@@ -69,7 +70,7 @@ type CourseRow = {
   institutionSlug: string;
   city: string | null;
   country: string | null;
-  kind: "static" | "cloudinary" | null;
+  kind: "static" | "cloudinary" | "r2" | null;
   staticPath: string | null;
   cloudinaryPublicId: string | null;
 };
@@ -115,15 +116,15 @@ function courseWhere(query: CourseQuery) {
   if (query.level) parts.push(eq(courses.qualificationLevel, query.level));
   if (query.category) parts.push(eq(courseCategories.slug, query.category));
   if (query.institution) parts.push(eq(institutions.slug, query.institution));
-  // Intakes are a text array, matched case-insensitively so "March" and "march" both count.
+  // Intake matching stays case-insensitive so "March" and "march" both count.
   if (query.intake)
     parts.push(
-      sql`exists (select 1 from unnest(${courses.intakes}) as i where lower(i) = lower(${query.intake}))`,
+      sql`exists (select 1 from json_each(${courses.intakes}) as i where lower(i.value) = lower(${query.intake}))`,
     );
   if (query.q) {
     const like = `%${query.q}%`;
     parts.push(
-      or(ilike(courses.name, like), ilike(institutions.name, like), ilike(courses.country, like)),
+      or(caseInsensitiveLike(courses.name, like), caseInsensitiveLike(institutions.name, like), caseInsensitiveLike(courses.country, like)),
     );
   }
   return and(...parts);

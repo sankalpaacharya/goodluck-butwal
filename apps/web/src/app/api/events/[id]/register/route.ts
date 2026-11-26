@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { eventRegistrations, events, offices } from "@goodluck/db/schema";
 import {
   EVENT_FULL,
@@ -108,7 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // this registration is the one that tipped it over.
   if (event.capacity !== null) {
     const [after] = await db
-      .select({ taken: sql<number>`coalesce(sum(${eventRegistrations.attendees}), 0)::int` })
+      .select({ taken: sql<number>`coalesce(sum(${eventRegistrations.attendees}), 0)` })
       .from(eventRegistrations)
       .where(
         and(

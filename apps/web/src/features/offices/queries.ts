@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { db } from "@goodluck/db";
+import { db } from "@/lib/database";
 import { offices, services } from "@goodluck/db/schema";
 import { formatOpeningHours, type OpeningHours } from "@/lib/utils/datetime";
 import type { OfficeId } from "@/config/site";

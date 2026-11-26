@@ -1,62 +1,57 @@
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { desc } from "drizzle-orm";
+import { columnChecks, lengthCheck, utcNow, utcTimestamp } from "./columns";
 // users, offices and media_assets reference each other, and TypeScript cannot infer a table
 // type across a file cycle, so these three must stay in one module.
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import {
-  boolean,
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-  varchar,
-} from "drizzle-orm/pg-core";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { contentStatus, mediaKind, userRole } from "./enums";
 
 export const base = {
-  id: uuid("id").primaryKey().defaultRandom(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  createdBy: text("created_by").references((): AnyPgColumn => users.id),
-  updatedBy: text("updated_by").references((): AnyPgColumn => users.id),
+  id: text("id").primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+  createdAt: utcTimestamp("created_at").notNull().default(utcNow),
+  updatedAt: utcTimestamp("updated_at").notNull().default(utcNow),
+  createdBy: text("created_by").references((): AnySQLiteColumn => users.id),
+  updatedBy: text("updated_by").references((): AnySQLiteColumn => users.id),
 };
 
 export const publishing = {
-  status: contentStatus("status").notNull().default("draft"),
-  publishedAt: timestamp("published_at", { withTimezone: true }),
+  status: text("status", { enum: contentStatus.enumValues }).notNull().default("draft"),
+  publishedAt: utcTimestamp("published_at"),
   sortOrder: integer("sort_order").notNull().default(0),
 };
 
-export const users = pgTable("users", {
-  id: text("id").primaryKey(),
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey().notNull(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
+  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
-  role: userRole("role").notNull().default("member"),
-  officeId: uuid("office_id").references((): AnyPgColumn => offices.id),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  role: text("role", { enum: userRole.enumValues }).notNull().default("member"),
+  officeId: text("office_id").references((): AnySQLiteColumn => offices.id),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  createdAt: utcTimestamp("created_at").notNull().default(utcNow),
+  updatedAt: utcTimestamp("updated_at").notNull().default(utcNow),
+}, (t) => [
+  ...columnChecks("users", t),
+]);
 
-export const sessions = pgTable("sessions", {
-  id: text("id").primaryKey(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+export const sessions = sqliteTable("sessions", {
+  id: text("id").primaryKey().notNull(),
+  expiresAt: utcTimestamp("expires_at").notNull(),
   token: text("token").notNull().unique(),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  createdAt: utcTimestamp("created_at").notNull().default(utcNow),
+  updatedAt: utcTimestamp("updated_at").notNull().default(utcNow),
+}, (t) => [
+  ...columnChecks("sessions", t),
+]);
 
-export const accounts = pgTable("accounts", {
-  id: text("id").primaryKey(),
+export const accounts = sqliteTable("accounts", {
+  id: text("id").primaryKey().notNull(),
   accountId: text("account_id").notNull(),
   providerId: text("provider_id").notNull(),
   userId: text("user_id")
@@ -65,22 +60,26 @@ export const accounts = pgTable("accounts", {
   accessToken: text("access_token"),
   refreshToken: text("refresh_token"),
   idToken: text("id_token"),
-  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
-  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  accessTokenExpiresAt: utcTimestamp("access_token_expires_at"),
+  refreshTokenExpiresAt: utcTimestamp("refresh_token_expires_at"),
   scope: text("scope"),
   password: text("password"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  createdAt: utcTimestamp("created_at").notNull().default(utcNow),
+  updatedAt: utcTimestamp("updated_at").notNull().default(utcNow),
+}, (t) => [
+  ...columnChecks("accounts", t),
+]);
 
-export const verifications = pgTable("verifications", {
-  id: text("id").primaryKey(),
+export const verifications = sqliteTable("verifications", {
+  id: text("id").primaryKey().notNull(),
   identifier: text("identifier").notNull(),
   value: text("value").notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  expiresAt: utcTimestamp("expires_at").notNull(),
+  createdAt: utcTimestamp("created_at").notNull().default(utcNow),
+  updatedAt: utcTimestamp("updated_at").notNull().default(utcNow),
+}, (t) => [
+  ...columnChecks("verifications", t),
+]);
 
 type OpeningHours = { day: number; open: string; close: string; closed: boolean }[];
 
@@ -88,11 +87,11 @@ type OpeningHours = { day: number; open: string; close: string; closed: boolean 
 // accounts while another falls back to nothing.
 type SocialLink = { label: string; href: string; icon: string };
 
-export const offices = pgTable("offices", {
+export const offices = sqliteTable("offices", {
   ...base,
   ...publishing,
   slug: text("slug").notNull().unique(),
-  code: varchar("code", { length: 2 }).notNull().unique(),
+  code: text("code").notNull().unique(),
   name: text("name").notNull(),
   country: text("country").notNull(),
   timezone: text("timezone").notNull(),
@@ -107,18 +106,21 @@ export const offices = pgTable("offices", {
   email: text("email"),
   mapsUrl: text("maps_url"),
   mapsEmbedUrl: text("maps_embed_url"),
-  openingHours: jsonb("opening_hours").$type<OpeningHours>(),
-  socialLinks: jsonb("social_links").$type<SocialLink[]>(),
+  openingHours: text("opening_hours", { mode: "json" }).$type<OpeningHours>(),
+  socialLinks: text("social_links", { mode: "json" }).$type<SocialLink[]>(),
   profileHtml: text("profile_html"),
   credentialsHtml: text("credentials_html"),
-  isActive: boolean("is_active").notNull().default(true),
-});
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+}, (t) => [
+  ...columnChecks("offices", t),
+  lengthCheck("offices_code_length", t.code, 2),
+]);
 
-export const mediaAssets = pgTable(
+export const mediaAssets = sqliteTable(
   "media_assets",
   {
     ...base,
-    kind: mediaKind("kind").notNull(),
+    kind: text("kind", { enum: mediaKind.enumValues }).notNull(),
     type: text("type").notNull(),
     staticPath: text("static_path"),
     cloudinaryPublicId: text("cloudinary_public_id"),
@@ -130,12 +132,13 @@ export const mediaAssets = pgTable(
     altText: text("alt_text"),
     caption: text("caption"),
     folder: text("folder").notNull().default("general"),
-    officeId: uuid("office_id").references(() => offices.id),
+    officeId: text("office_id").references(() => offices.id),
     uploadedBy: text("uploaded_by").references(() => users.id),
   },
   (t) => [
-    index("media_assets_kind_folder_created_idx").on(t.kind, t.folder, t.createdAt.desc()),
-    // Postgres allows many nulls here, so Cloudinary rows are unaffected.
+    ...columnChecks("media_assets", t),
+    index("media_assets_kind_folder_created_idx").on(t.kind, t.folder, desc(t.createdAt)),
+    // Multiple null paths remain valid for uploaded assets.
     uniqueIndex("media_assets_static_path_idx").on(t.staticPath),
   ],
 );

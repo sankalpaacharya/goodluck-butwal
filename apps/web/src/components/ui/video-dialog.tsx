@@ -7,6 +7,38 @@ import { AnimatePresence, m } from "framer-motion";
 import { assetUrl, videoStreamUrl, videoUrl } from "@/lib/utils/media-url";
 import { CARD_SIZES, Img } from "@/components/ui/img";
 
+function useAdaptiveSource(ref: { current: HTMLVideoElement | null }, enabled: boolean, src: string) {
+  useEffect(() => {
+    const v = ref.current;
+    if (!enabled || !v) return;
+    const stream = videoStreamUrl(src);
+    if (typeof MediaSource === "undefined") {
+      v.src = stream;
+      return;
+    }
+
+    let cancelled = false;
+    let hls: { destroy: () => void } | undefined;
+    void import("hls.js").then(({ default: Hls }) => {
+      if (cancelled) return;
+      if (!Hls.isSupported()) {
+        v.src = videoUrl(src);
+        return;
+      }
+      const instance = new Hls();
+      hls = instance;
+      instance.loadSource(stream);
+      instance.attachMedia(v);
+    });
+
+    return () => {
+      cancelled = true;
+      hls?.destroy();
+    };
+  }, [enabled, src, ref]);
+
+}
+
 // Portalled to <body>: the thumbnail sits inside a card link, and the play button must not navigate it.
 export function VideoDialog({ src, poster, title, inline, prefetch, bare, className = "" }: { src: string; poster?: string; title: string; inline?: boolean; prefetch?: boolean; bare?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
@@ -24,37 +56,8 @@ export function VideoDialog({ src, poster, title, inline, prefetch, bare, classN
     else v.pause();
   }, [inline, mounted]);
 
-  // Safari plays HLS natively; everyone else needs the library, so it is fetched on open only.
-  // Chrome answers "maybe" to canPlayType for HLS and then fails the load, so MediaSource decides
-  // instead: iPhone Safari is the one without it and takes the stream direct.
-  useEffect(() => {
-    const v = player.current;
-    if (!open || !v) return;
-    const stream = videoStreamUrl(src);
-    if (typeof MediaSource === "undefined") {
-      v.src = stream;
-      return;
-    }
-
-    let cancelled = false;
-    let hls: { destroy: () => void } | undefined;
-    void import("hls.js").then(({ default: Hls }) => {
-      if (cancelled) return;
-      if (!Hls.isSupported()) {
-        v.src = videoUrl(src, 1280);
-        return;
-      }
-      const instance = new Hls();
-      hls = instance;
-      instance.loadSource(stream);
-      instance.attachMedia(v);
-    });
-
-    return () => {
-      cancelled = true;
-      hls?.destroy();
-    };
-  }, [open, src]);
+  useAdaptiveSource(loop, mounted || !poster, src);
+  useAdaptiveSource(player, open, src);
 
   useEffect(() => {
     if (!open) return;
@@ -84,7 +87,7 @@ export function VideoDialog({ src, poster, title, inline, prefetch, bare, classN
             flash through. With no poster the video mounts straight away and paints its own first
             frame, reading only the header until the card is warmed. */}
         {(mounted || !poster) && (
-          <video ref={loop} src={videoUrl(src, 480)} poster={poster && assetUrl(poster, 640)} muted loop playsInline preload={mounted ? "auto" : "metadata"} disablePictureInPicture disableRemotePlayback className="absolute inset-0 size-full object-cover transition-[filter] duration-200 ease-out group-hover:brightness-[0.85]" />
+          <video ref={loop} poster={poster && assetUrl(poster, 640)} muted loop playsInline preload={mounted ? "auto" : "metadata"} disablePictureInPicture disableRemotePlayback className="absolute inset-0 size-full object-cover transition-[filter] duration-200 ease-out group-hover:brightness-[0.85]" />
         )}
         {!bare && (
           <span className="absolute inset-0 flex scale-90 items-center justify-center transition-transform duration-200 ease-out group-hover:scale-100">

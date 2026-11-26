@@ -8,11 +8,9 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      # A Neon branch with content in it, kept for CI.
-      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-      # Next inlines this at build time and no .env file reaches CI. The cloud name is public,
-      # it sits in every delivery URL; the API key and secret stay out of CI entirely.
-      NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: ytkhxohl
+      BETTER_AUTH_SECRET: disposable-ci-build-secret-not-used-by-any-deployment
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4
@@ -21,14 +19,15 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm --filter @goodluck/db exec drizzle-kit migrate
+      - run: pnpm db:migrate:dev
+      - run: node apps/web/scripts/cloudflare/seed-ci.mjs
 
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm build
+      - run: pnpm build:cloudflare

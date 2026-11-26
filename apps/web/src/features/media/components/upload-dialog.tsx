@@ -25,56 +25,47 @@ export const ACCEPT: Record<ResourceType, string> = {
   video: "video/mp4,video/webm",
 };
 
-type Ticket = { endpoint: string; apiKey: string; params: Record<string, string> };
+type Ticket = { id: string; endpoint: string; partSize: number };
 type Sent = { ok: true } | { ok: false; error: string };
+type UploadReply = { ok: boolean; error?: string; data?: { stage: "uploading" | "processing" | "ready"; publicId: string } };
 
-// The file goes from the browser straight to the host, so the progress of the transfer is only
-// visible on the request itself, which fetch does not report.
-function transfer(ticket: Ticket, file: File, onProgress: (percent: number) => void) {
-  return new Promise<string | null>((resolve) => {
-    const body = new FormData();
-    body.append("file", file);
-    body.append("api_key", ticket.apiKey);
-    for (const [key, value] of Object.entries(ticket.params)) body.append(key, value);
-
-    const request = new XMLHttpRequest();
-    request.open("POST", ticket.endpoint);
-    request.upload.addEventListener("progress", (event) => {
-      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-    });
-    request.addEventListener("load", () => {
-      try {
-        const parsed = JSON.parse(request.responseText) as { public_id?: string };
-        resolve(request.status >= 200 && request.status < 300 ? (parsed.public_id ?? null) : null);
-      } catch {
-        resolve(null);
-      }
-    });
-    request.addEventListener("error", () => resolve(null));
-    request.send(body);
-  });
-}
-
-// Our server signs the request and records what landed. It never sees the bytes, which is what
-// keeps a large video off the Next route.
 export async function uploadAsset(
   file: File,
   opts: { resourceType: ResourceType; folder?: string; publicId?: string; altText?: string },
   onProgress: (percent: number) => void,
 ): Promise<Sent> {
   try {
-    const signed = await fetch("/api/admin/media/sign", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ resourceType: opts.resourceType, folder: opts.folder, publicId: opts.publicId }),
+    const started = await fetch("/api/admin/media/sign", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...opts, filename: file.name, mimeType: file.type, size: file.size }),
     });
-    const ticket = (await signed.json()) as { ok: boolean; error?: string; data?: Ticket };
+    const ticket: { ok: boolean; error?: string; data?: Ticket } = await started.json();
     if (!ticket.ok || !ticket.data) return { ok: false, error: plainError(ticket.error, opts.resourceType) };
-
-    const publicId = await transfer(ticket.data, file, onProgress);
-    if (!publicId) return { ok: false, error: "That file was refused. Check the format and try again." };
-
-    const recorded = await recordUpload({ publicId, resourceType: opts.resourceType, altText: opts.altText });
+    const parts: { partNumber: number; etag: string }[] = [];
+    for (let offset = 0; offset < file.size; offset += ticket.data.partSize) {
+      const partNumber = parts.length + 1;
+      const response = await fetch(`${ticket.data.endpoint}?part=${partNumber}`, {
+        method: "PUT", body: file.slice(offset, offset + ticket.data.partSize),
+      });
+      const result: { ok: boolean; error?: string; data?: { partNumber: number; etag: string } } = await response.json();
+      if (!result.ok || !result.data) return { ok: false, error: result.error ?? "This upload failed. Retry the file." };
+      parts.push(result.data);
+      onProgress(Math.min(99, Math.round(Math.min(offset + ticket.data.partSize, file.size) / file.size * 100)));
+    }
+    const completed = await fetch(ticket.data.endpoint, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(parts),
+    });
+    let result: UploadReply = await completed.json();
+    const deadline = Date.now() + 15 * 60 * 1000;
+    while (result.ok && result.data?.stage === "processing" && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      result = await (await fetch(ticket.data.endpoint)).json();
+    }
+    if (!result.ok || result.data?.stage !== "ready") {
+      return { ok: false, error: result.error ?? "This video is taking longer to process. Try again later." };
+    }
+    const recorded = await recordUpload({ publicId: result.data.publicId, resourceType: opts.resourceType, altText: opts.altText });
+    onProgress(100);
     return recorded.ok ? { ok: true } : { ok: false, error: plainError(recorded.error, opts.resourceType) };
   } catch {
     return { ok: false, error: "The upload did not go through. Try again." };
