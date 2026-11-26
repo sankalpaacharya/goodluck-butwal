@@ -22,7 +22,17 @@ export const uploadRequest = z.object({
   filename: z.string().min(1).max(200),
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/avif", "video/mp4", "video/webm"]),
   size: z.number().int().positive().max(30 * 1000 * 1000 * 1000),
-}).refine((input) => input.mimeType.startsWith(`${input.resourceType}/`), "File format does not match the upload");
+}).refine((input) => input.mimeType.startsWith(`${input.resourceType}/`), { error: "File format does not match the upload", path: ["mimeType"] });
+
+const FIELD_ERRORS: Record<string, string> = {
+  folder: "That folder name is not allowed. Use lower case letters, numbers and hyphens.",
+  mimeType: "Choose a JPEG, PNG, WebP or AVIF image, or an MP4 or WebM video.",
+  size: "This file is empty or over the 30 GB limit.",
+};
+
+export function uploadRequestError(error: z.ZodError) {
+  return FIELD_ERRORS[String(error.issues[0]?.path[0])] ?? "This upload request was not valid. Try again.";
+}
 
 async function saveSession(id: string, session: UploadSession) {
   await mediaBindings().bucket.put(sessionKey(id), JSON.stringify(session), {

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireActor } from "@/lib/auth/session";
 import { ForbiddenError, requireOwnership, requirePermission } from "@/lib/auth/rbac";
 import { assetByPublicId } from "@/features/media/queries";
-import { beginUpload, uploadRequest } from "@/lib/integrations/media-upload";
+import { beginUpload, uploadRequest, uploadRequestError } from "@/lib/integrations/media-upload";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "This upload request was refused." }, { status: 403 });
     }
     const parsed = uploadRequest.safeParse(await request.json());
-    if (!parsed.success) return NextResponse.json({ ok: false, error: "Choose a supported image or video under 30 GB." }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ ok: false, error: uploadRequestError(parsed.error) }, { status: 400 });
     const input = parsed.data;
     requirePermission(actor, "media", input.publicId ? "update" : "create");
     if (input.publicId) {
