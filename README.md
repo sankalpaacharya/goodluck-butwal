@@ -15,7 +15,6 @@
 
 <p align="center">
   <a href="https://goodluck.services/"><img src="https://img.shields.io/badge/Live-goodluck.services-22c55e" alt="Live site" /></a>
-  <a href="https://goodluck-silk.vercel.app/"><img src="https://img.shields.io/badge/Preview-vercel.app-000000?logo=vercel&logoColor=white" alt="Preview site" /></a>
 </p>
 
 ## About

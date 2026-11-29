@@ -1,16 +1,16 @@
-# Put the site live (Vercel)
+# Put the site live
 
-1. In Vercel, import the GitHub repo. Root folder is `apps/web`.
-2. Add every variable from `apps/web/.env.example` to the Vercel project settings, under Environment Variables. Use **live** values here:
-   - `DATABASE_URL` = Neon main branch string
-   - `BETTER_AUTH_URL` and `NEXT_PUBLIC_SITE_URL` = your real address, e.g. `https://www.goodluck.edu.au`
-   - the rest = the same keys you use locally
-3. Push to the `main` branch. Vercel builds and publishes by itself.
-4. Update the live database by hand (this part is NOT automatic):
+The site runs on Cloudflare Workers. `cloudflare.md` has the full steps for private secrets, the build and the deploy.
+
+1. Apply any new database migrations first (this part is NOT automatic):
    ```bash
-   # put the LIVE database string in apps/web/.env.production as DATABASE_URL, then:
    pnpm db:migrate:prod
    ```
-   If the code needs a database change first, run step 4 before pushing the code.
+2. Deploy:
+   ```bash
+   pnpm deploy:cloudflare -- --secrets-file /private/path/worker-secrets.json
+   ```
 
-To go back to the last good version: Vercel dashboard, Deployments, find the last working one, Promote.
+Pushing to `main` does not deploy anything.
+
+To go back to the last good version, use the previous Worker version in the Cloudflare dashboard (Workers, `goodluck`, Deployments). Database changes are not undone by this.

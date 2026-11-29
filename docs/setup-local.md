@@ -1,6 +1,6 @@
 # Run the site on your computer
 
-You need: Node 22 and pnpm 11. Check with `node -v` and `pnpm -v`.
+You need: Node 24 and pnpm 11. Check with `node -v` and `pnpm -v`.
 
 1. Install packages (once):
    ```bash
@@ -10,8 +10,8 @@ You need: Node 22 and pnpm 11. Check with `node -v` and `pnpm -v`.
    ```bash
    cp apps/web/.env.example apps/web/.env.local
    ```
-   Every blank needs a value. See `accounts-checklist.md` for where each one comes from. `DATABASE_URL` must be a Neon **dev branch**, not the live one (see `database-neon.md`).
-3. Set up the dev database (once):
+   Every blank needs a value. See `accounts-checklist.md` for where each one comes from. The database and media run on local Cloudflare bindings, so there is no connection string to set.
+3. Set up the local database (once):
    ```bash
    pnpm db:migrate:dev
    ```
@@ -25,6 +25,6 @@ Useful commands (all from the top folder):
 
 - `pnpm test` — run the checks
 - `pnpm typecheck` — check for code errors
-- `pnpm build` — same build the live site uses
+- `pnpm build` — Next.js build. The live build is `pnpm build:cloudflare` (see `cloudflare.md`)
 
 Never commit `.env.local`. It is already ignored.

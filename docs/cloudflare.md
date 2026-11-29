@@ -42,7 +42,7 @@ Wrangler pins the account and these dedicated resources:
 
 The fresh SQLite baseline is `packages/db/migrations-d1/0000_initial.sql`.
 Historical PostgreSQL migrations remain as source history and must not be replayed on
-D1. See the [migration plan](cloudflare-migration-plan.md) for preservation and rollback.
+D1. See "Domain and rollback" below for rollback.
 The source Vercel deployment, Neon database and Cloudinary assets remain intact.
 
 The deployed D1 copy matches all 732 source rows across 33 tables and 469 columns,
