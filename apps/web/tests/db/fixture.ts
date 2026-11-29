@@ -25,7 +25,6 @@ vi.mock("@opennextjs/cloudflare", () => ({
 
 vi.stubEnv("BETTER_AUTH_SECRET", "disposable-local-d1-fixture-secret");
 vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
-vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "fixture");
 
 async function seed(binding: DatabaseBinding) {
   const database = createDatabase(binding);
