@@ -27,7 +27,8 @@ export async function PUT(request: Request, context: Context) {
   try {
     const data = await uploadPart(found.session, Number(new URL(request.url).searchParams.get("part")), await request.arrayBuffer());
     return NextResponse.json({ ok: true, data });
-  } catch {
+  } catch (error) {
+    console.error("media upload failed", { step: "chunk", reason: (error as Error).message });
     return NextResponse.json({ ok: false, error: "This upload chunk failed. Retry the file." }, { status: 400 });
   }
 }
@@ -40,7 +41,8 @@ export async function POST(request: Request, context: Context) {
     const parts = uploadedParts.parse(await request.json());
     const session = await finishUpload(found.id, found.session, parts, new URL(request.url).origin);
     return NextResponse.json({ ok: true, data: { stage: session.stage, publicId: session.publicId } });
-  } catch {
+  } catch (error) {
+    console.error("media upload failed", { step: "finish", reason: (error as Error).message });
     return NextResponse.json({ ok: false, error: "The file could not be processed. Check its format and try again." }, { status: 400 });
   }
 }
@@ -51,7 +53,8 @@ export async function GET(_request: Request, context: Context) {
   try {
     const session = await pollUpload(found.id, found.session);
     return NextResponse.json({ ok: true, data: { stage: session.stage, publicId: session.publicId } });
-  } catch {
+  } catch (error) {
+    console.error("media upload failed", { step: "poll", reason: (error as Error).message });
     return NextResponse.json({ ok: false, error: "The video could not be processed. Check its format and try again." }, { status: 400 });
   }
 }

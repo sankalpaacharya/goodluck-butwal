@@ -25,6 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, data: await beginUpload(input, actor.id) });
   } catch (error) {
     if (error instanceof ForbiddenError) return NextResponse.json({ ok: false, error: error.message }, { status: 403 });
+    console.error("media upload failed", { step: "start", reason: (error as Error).message });
     return NextResponse.json({ ok: false, error: "The upload could not be started. Try again." }, { status: 500 });
   }
 }

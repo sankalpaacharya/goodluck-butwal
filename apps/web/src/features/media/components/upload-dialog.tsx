@@ -67,7 +67,8 @@ export async function uploadAsset(
     const recorded = await recordUpload({ publicId: result.data.publicId, resourceType: opts.resourceType, altText: opts.altText });
     onProgress(100);
     return recorded.ok ? { ok: true } : { ok: false, error: plainError(recorded.error, opts.resourceType) };
-  } catch {
+  } catch (error) {
+    console.error("media upload failed", { step: "browser", reason: (error as Error).message });
     return { ok: false, error: "The upload did not go through. Try again." };
   }
 }
