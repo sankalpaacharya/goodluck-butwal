@@ -57,37 +57,50 @@ Next.js (the framework that builds and serves those pages)
    ↓
 Feature queries and application logic
    ↓
-Neon PostgreSQL (the database)
+Cloudflare D1 (the database)
 ```
 
-**Next.js** is the web framework. It runs on a server, builds the HTML for a page, and sends that
-HTML to the browser. It is also what routes a URL like `/services` to the file that renders it.
+**Next.js** is the web framework. It builds the HTML for a page and sends it to the browser. It is
+also what routes a URL like `/services` to the file that renders it. The site runs as a Cloudflare
+Worker, built with OpenNext (`@opennextjs/cloudflare`). The Worker is configured in
+`apps/web/wrangler.jsonc`.
 
-**PostgreSQL** is the database: tables of rows, like a very strict set of spreadsheets that can
-reference each other. **Neon** is a hosting company that runs PostgreSQL for us.
+**D1** is the database: Cloudflare's SQLite. Tables of rows, like a very strict set of spreadsheets
+that can reference each other. The Worker reaches it through the `DB` binding.
 
-Three outside services sit alongside the application:
+The old stack (Neon Postgres, Cloudinary, Vercel) has been removed. Nothing in the code uses it.
+
+Cloudflare services sit alongside the application, plus Resend for email:
 
 ```text
-                      ┌── Cloudinary → image hosting and resizing
+                      ┌── R2 (MEDIA) → original uploaded files and the media catalog
                       │
-Website/Application ──┼── Resend → transactional email
+                      ├── Images (IMAGES) → resizing and re-encoding on request
                       │
-                      └── Neon → the application database
+Website/Application ──┼── Stream (STREAM) → video processing and playback
+                      │
+                      ├── D1 (DB) → the application database
+                      │
+                      └── Resend → transactional email
 ```
 
-**Cloudinary** stores images that staff upload and delivers them resized and re-encoded for each
-place they appear. Uploading a 4 MB photo does not mean visitors download 4 MB.
-Code: `src/lib/integrations/cloudinary.ts`, `src/lib/utils/media-url.ts`.
+**R2** stores the originals of images and videos that staff upload, through the `MEDIA` bucket
+binding (bucket `goodluck-media`). A catalog manifest per asset sits beside each original.
+**Images** resizes and re-encodes an image per request, so uploading a 4 MB photo does not mean
+visitors download 4 MB. **Stream** processes uploaded video and serves it as HLS.
+Every media URL points at the site's own `/media/...` route, which reads these bindings.
+Code: `src/lib/integrations/media-storage.ts`, `media-upload.ts`, `media-response.ts`,
+`src/lib/utils/media-url.ts`, `src/app/media/[...path]/route.ts`.
 
 **Resend** sends email. "Transactional" means email triggered by something a person just did, like
 a booking confirmation, as opposed to marketing mail.
 Code: `src/lib/email/`.
 
-**Neon** is the database. The application talks to it over the Neon HTTP driver, which sends one
-HTTP request per query and holds no persistent connection. That matters because it lets Neon's
-compute go to sleep when the site is quiet.
-Code: `packages/db/src/client.ts`.
+**D1** is the database. The application talks to it through Drizzle's D1 driver over the `DB`
+binding, resolved per request from the Cloudflare context. Code: `packages/db/src/client.ts`,
+`src/lib/database/index.ts`.
+
+Deploy, secrets and migration detail is in `docs/cloudflare.md`.
 
 Two smaller services:
 
@@ -107,9 +120,9 @@ At the top of the repository:
 ```text
 goodluck/
 ├── CLAUDE.md            working rules for agents
-├── docs/                setup and owner notes (database, email, media, Google, recovery)
+├── docs/                setup and owner notes (`cloudflare.md` is the real setup)
 ├── .agents/skills/      agent skills, including `update` (the /update skill)
-├── .github/workflows/   CI and backups (there is no auto-migrate workflow)
+├── .github/workflows/   CI and the skills check (no deploy, migrate or backup workflow)
 ├── designs/             design references
 ├── extras/              briefs, source assets, notes. Not part of the build.
 ├── apps/web/            the Next.js application, workspace package `web`
@@ -136,9 +149,9 @@ Inside `packages/db/`:
 
 ```text
 packages/db/
-├── src/client.ts      the Drizzle client over the Neon HTTP driver
+├── src/client.ts      the Drizzle client over the D1 binding
 ├── src/schema/        every table in TypeScript
-├── migrations/        generated SQL that changes the database structure
+├── migrations-d1/     SQL that changes the database structure, applied with wrangler d1
 └── drizzle.config.ts  Drizzle Kit configuration
 ```
 
@@ -201,7 +214,7 @@ Code used across features.
 | `lib/security/` | bot check, rate limiting, HTML sanitising, audit log |
 | `lib/seo/` | page metadata, structured data, redirects |
 | `lib/utils/` | dates, slugs, CSV, media URLs, request helpers |
-| `lib/integrations/` | Cloudinary, analytics |
+| `lib/integrations/` | R2, Images and Stream media handling, analytics |
 | `lib/validators/` | validation pieces shared by several features |
 
 ### `packages/db/` and `src/db/`
@@ -211,7 +224,7 @@ the connection. The app imports them as `@goodluck/db/schema` and `@goodluck/db`
 `src/db/settings.ts` and `src/db/ui-strings.ts` read the two key/value tables and stay in the app
 because they go through the Next data cache.
 
-The SQL migrations live in `packages/db/migrations/`.
+The SQL migrations live in `packages/db/migrations-d1/`.
 
 ### `src/config/`
 
@@ -221,9 +234,10 @@ Values with no database row behind them, shared by many files: the company name 
 
 ### `docs/` (repo root)
 
-Setup and owner notes: local and production setup, Neon, Turnstile, Resend, Cloudinary, Google,
-daily admin use, backups, domain, first login, recovery. Written for a non-technical owner, so
-trust the code over these files when they disagree.
+Setup and owner notes: local and production setup, Turnstile, Resend, Google, daily admin use,
+domain, first login, recovery. `docs/cloudflare.md` covers Workers, D1, R2, Images, Stream, secrets
+and deploy. Written for a non-technical owner, so trust the code over these files when they
+disagree.
 
 ---
 
@@ -238,7 +252,7 @@ value is a developer row change.
 stories, the offices orbit, news, upcoming events, FAQs.
 Route: `src/app/(site)/page.tsx`
 Feature code: pulls from a dozen features at once
-Data: Neon, in one batch of parallel queries
+Data: D1, in one batch of parallel queries
 
 **About**: the company, its mission and values, its founders, its social responsibility work,
 and careers.
@@ -353,7 +367,7 @@ Admin screen posts to a server action
         ↓
 The action checks the session, checks permissions, validates the fields, cleans any HTML
         ↓
-Row is written to Neon and an audit entry is recorded
+Row is written to D1 and an audit entry is recorded
         ↓
 revalidatePath() marks the affected public pages stale
         ↓
@@ -418,7 +432,7 @@ table and is read directly by `/about` and by the team grid's office tabs.
 
 ## 7. Database explained simply
 
-The database stores the information the site manages. It is PostgreSQL, hosted by Neon.
+The database stores the information the site manages. It is Cloudflare D1, which is SQLite, reached through Drizzle.
 
 The structure is declared in TypeScript rather than SQL, in `packages/db/src/schema/`. Each file groups
 related tables:
@@ -467,20 +481,24 @@ Two tables are simple key/value stores rather than content:
 - `ui_strings` holds one row per piece of interface text. Developers add keys and values; there
   is no admin screen. Read through `src/db/ui-strings.ts`.
 
-**Client**: `packages/db/src/client.ts` creates the Drizzle client over the Neon HTTP driver. Every query
-in the app goes through the `db` export from this file.
+**Client**: `packages/db/src/client.ts` exports `createDatabase(binding)`, which wraps a D1 binding in
+Drizzle. The app's `db` export in `src/lib/database/index.ts` resolves the `DB` binding from the
+Cloudflare context and every query goes through it.
 
 **Migrations**: a migration is a versioned change to the database structure, checked into the
 repository so every copy of the database can be brought to the same shape. They are generated from
-the schema by Drizzle Kit and live in `packages/db/migrations/`. Configuration: `packages/db/drizzle.config.ts`.
-There is NO automatic migration on deploy: the dev database is migrated with `pnpm db:migrate:dev`
-and production by hand with `pnpm db:migrate:prod` (reads `apps/web/.env.production`).
+the schema by Drizzle Kit and live in `packages/db/migrations-d1/`. Configuration:
+`packages/db/drizzle.config.ts`. There is NO automatic migration on deploy: the local database is
+migrated with `pnpm db:migrate:dev` (`wrangler d1 migrations apply DB --local`) and production by
+hand with `pnpm db:migrate:prod` (`--remote`). Detail is in `docs/cloudflare.md`.
 
-**Local database**: a Neon branch, made in the Neon console and named in `apps/web/.env.local`.
-There is no local Postgres, so development and production run the same driver and the same client
-code with no branching.
+**Local database**: a local D1 database that Wrangler keeps on disk, created by
+`pnpm db:migrate:dev`. There is no connection string to set.
 
-**Production database**: the `main` branch on Neon. Never point local development at it.
+**Production database**: the D1 database `goodluck`, bound as `DB` in `apps/web/wrangler.jsonc`.
+Never run `pnpm db:migrate:prod` to try something out.
+
+**Recovery**: there is no backup schedule and no cron. D1 Time Travel is the recovery option.
 
 ---
 
@@ -491,7 +509,7 @@ Page (a server component)
   ↓
 Feature query
   ↓
-Neon
+D1
   ↓
 Rows returned and mapped into the shape the components want
   ↓
@@ -529,9 +547,11 @@ Note the join. Content tables never store an image URL. They store an id pointin
 
 ## 9. Caching and performance
 
-The site does not query the database for every visitor. It cannot afford to: the database bills by
-compute time, most visitors see exactly the same page as the previous one, and a page built once
-and reused is far faster than one built on demand.
+The site does not query the database for every visitor. It should not: most visitors see exactly
+the same page as the previous one, and a page built once and reused is far faster than one built
+on demand. OpenNext keeps the stored pages in the `NEXT_INC_CACHE_R2_BUCKET` R2 bucket
+(`goodluck-cache`), with Durable Objects for the revalidation queue and tag cache
+(`open-next.config.ts`).
 
 **ISR**, Incremental Static Regeneration, is the Next.js mechanism that makes this work. The
 page is generated once, kept, and served from that copy. After a set time it is regenerated in the
@@ -550,7 +570,7 @@ The stored copy has gone stale, or an admin saved a change
         ↓
 Next.js regenerates it in the background
         ↓
-Neon is queried
+D1 is queried
         ↓
 New page
         ↓
@@ -590,11 +610,13 @@ server. See `src/features/offices/components/office.tsx`.
 
 Each of these is in the code now.
 
-**Images are resized before delivery.** Every Cloudinary URL carries `f_auto,q_auto,w_<width>`:
-pick the best format the browser supports, pick a sensible quality, and resize to the width this
-particular slot needs. A thumbnail asks for 96 or 240 pixels wide, a card for 640 or 960, the hero
-for 1920.
-`src/lib/utils/media-url.ts`, `src/lib/integrations/cloudinary.ts`
+**Images are resized before delivery.** Every image URL is a `/media/image/<id>?mode=original&width=<w>`
+request, with `quality` and `format` where a caller sets them. The `/media` route reads the
+original from R2 and resizes it with the Images binding, to the width this particular slot needs.
+It answers AVIF or WebP when the browser's `Accept` header allows, and only allowed widths are
+served (anything else is a 400). A thumbnail asks for 96 or 240 pixels wide, a card for 640 or 960,
+the hero for 1920.
+`src/lib/utils/media-url.ts`, `src/app/media/[...path]/route.ts`
 
 **Images below the fold are lazy-loaded**, so a visitor who never scrolls never downloads them.
 The hero images are the opposite: marked `fetchPriority="high"` so they start immediately.
@@ -609,20 +631,21 @@ excerpt and banner. They never select `body_html`, which is the largest column i
 `src/features/posts/queries.ts`
 
 **Independent queries run together.** The homepage awaits one `Promise.all` of its queries
-rather than sequential awaits. Over an HTTP database driver, that is the difference
+rather than sequential awaits. Every D1 query is a trip to the database, so that is the difference
 between one round trip's latency and many.
 
-**Search is one round trip.** Six searches across six tables are combined with `UNION ALL` in a
-single statement.
+**Search queries run together.** Each table's search is its own query, and `search()` awaits them
+in one `Promise.all`.
 `src/features/search/queries.ts`
 
 **Only the font weights actually used are loaded.** Two weights of Inter Display, self-hosted
 because it is not on Google Fonts, and one weight of Bricolage Grotesque.
 `src/styles/fonts.ts`
 
-**Heavy server-only packages are not bundled per route.** Drizzle, the Neon driver, sanitize-html,
-nanoid and zod are listed in `serverExternalPackages`, so each route chunk does not get its own
-copy.
+**Heavy server-only packages are not bundled per route.** nanoid and zod are listed in
+`serverExternalPackages`, so each route chunk does not get its own copy. Drizzle stays bundled
+(external ESM breaks on the Workers runtime). sanitize-html stays bundled too, because it is
+CommonJS and needs an ESM-only dependency.
 `next.config.ts`
 
 **Redirects do not put a query in front of the site.** There is no middleware file: the redirect
@@ -645,7 +668,7 @@ Visitor submits a form
       ↓
 Validate the submission (schema, bot check, rate limit)
       ↓
-Save the row to Neon
+Save the row to D1
       ↓
 Send the emails through Resend
 ```
@@ -765,7 +788,7 @@ Turnstile bot check. Honeypot field checked.
         ↓
 Rate limit: at most 3 submissions per hour from one IP for that form
         ↓
-Write the row to Neon
+Write the row to D1
         ↓
 Send the emails, failures swallowed
         ↓
@@ -822,11 +845,13 @@ through `src/app/api/admin/export/[entity]/route.ts`.
 ## 14. Media and images
 
 ```text
-Staff upload an image in the admin
+Staff upload an image or video in the admin
+        ↓
+Original in R2, catalog manifest beside it (video also goes to Stream)
         ↓
 media_assets row
         ↓
-Cloudinary (uploaded files) or /public (files that ship with the code)
+/media/... route (R2 + Images + Stream) or /public (files that ship with the code)
         ↓
 Browser
 ```
@@ -834,22 +859,37 @@ Browser
 Every image the CMS knows about has a row in `media_assets`. Content tables never store a URL,
 only an id pointing at that row. The row's `kind` column says where the file actually is:
 
-- `kind = "cloudinary"`: uploaded through the admin. The row holds a Cloudinary public id, and
-  the URL is built with `f_auto,q_auto,w_<width>`.
+- `kind = "r2"`: uploaded through the admin. The row holds the asset's public id (for example
+  `goodluck/general/<uuid>`), and the URL is `/media/image/<id>?mode=original&width=<width>`.
+  The public id sits in the column named `cloudinary_public_id` (`cloudinaryPublicId` in code).
+  The name is a leftover from the old stack. It now holds the R2 asset id.
+- `kind = "cloudinary"`: still allowed by the enum, but nothing writes it any more. A row with a
+  `cloudinaryPublicId` is served the same way as an `r2` row, because `mediaUrl()` checks the
+  column, not `kind`.
 - `kind = "static"`: a file in `public/`, with a row in the table so the picker can offer it. The row holds a path such as `/images/hero/sky-v2.webp`.
 
 `mediaUrl(row, width)` in `src/lib/utils/media-url.ts` is the one function that turns a row into a
-URL. It is the reason the two kinds can coexist: callers pass the row and the width they need and
+URL. It is the reason the kinds can coexist: callers pass the row and the width they need and
 do not care which kind it is.
 
-**Uploads** go to `src/app/api/admin/media/image/route.ts`. That route checks the session and the
-`media: create` permission, refuses anything over 8 MB, and identifies the file type by reading
-its first bytes rather than trusting the browser's declared MIME type or the filename. JPEG, PNG,
-WebP and AVIF only.
+**Uploads** are chunked and go straight into R2, in three steps under `src/app/api/admin/media/`.
+`sign` checks the session, the same-origin header and the `media` permission, validates the
+request and opens an R2 multipart upload. `upload/[id]` takes the 8 MB parts (`PUT`), completes the
+upload (`POST`) and reports video progress (`GET`). Images are checked with the Images binding
+(`images.info`), and the format must match the declared type. Videos are handed to Stream, and the
+asset becomes available once Stream reports it ready. Accepted types are JPEG, PNG, WebP and AVIF
+images, and MP4 and WebM videos, up to 30 GB. After the upload, the `recordUpload` server action
+writes the `media_assets` row. Code: `src/lib/integrations/media-upload.ts`,
+`src/features/media/actions.ts`.
 
-**The media library** at `admin/media` lists everything, filters by folder, type and kind, and
+**Delivery** is `src/app/media/[...path]/route.ts`. It looks the asset up by its manifest in R2,
+resizes images with the Images binding, redirects video requests to the Stream HLS or poster URL,
+and answers range requests for originals.
+
+**The media library** at `admin/images` and `admin/videos` lists everything, filters by folder, type and kind, and
 flags images with no alt text. Deleting is blocked while an asset is in use, and the refusal names
-what is using it (`findUsage()` in `src/features/media/queries.ts`). Images embedded in rich text
+what is using it (`findUsage()` in `src/features/media/queries.ts`). A delete removes the R2
+original, the manifest and any Stream video, then the row (`destroyAsset()`). Images embedded in rich text
 are referenced by URL rather than by id, so those are found by searching the HTML.
 
 **Static assets that are not CMS-managed** are the page furniture: the hero sky and meadow,
@@ -857,11 +897,13 @@ background textures, arrows, icons, flags, the brand logo. They are referenced f
 `src/config/assets.ts` and served from `public/`, cached for an hour and then revalidated.
 
 **Before adding another image mechanism**, read `src/lib/utils/media-url.ts`, the `media_assets`
-part of `packages/db/src/schema/core.ts`, and `src/lib/integrations/cloudinary.ts`. There is one path from
-a stored image to a rendered URL and it already handles both kinds, both a fixed width and the
-format negotiation. Note also that the Content Security Policy in `next.config.ts` only permits
-images from the site itself, `res.cloudinary.com` and the analytics hosts. A fourth image host
-would be blocked in the browser with no visible error.
+part of `packages/db/src/schema/core.ts`, and `src/lib/integrations/media-storage.ts`. There is one
+path from a stored image to a rendered URL and it already handles every kind, both a fixed width
+and the format negotiation. Note also that the Content Security Policy in `next.config.ts` only
+permits images from the site itself, `*.cloudflarestream.com` (video posters) and the analytics
+hosts. Another image host would be blocked in the browser with no visible error.
+`mediaIdentity()` still recognises old `res.cloudinary.com` URLs and maps them to a `/media/...`
+id, so stored text with such links keeps working once the same id exists in R2.
 
 ---
 
@@ -959,13 +1001,14 @@ existing ones in `tests/`.
 value must go through `esc()`.
 
 **Change image handling**: `src/lib/utils/media-url.ts` for how a URL is built,
-`src/lib/integrations/cloudinary.ts` for upload and delete, `src/app/api/admin/media/image/route.ts`
-for the upload endpoint. Check the CSP in `next.config.ts` if a new host is involved.
+`src/lib/integrations/media-storage.ts` and `media-upload.ts` for storage and upload,
+`src/app/api/admin/media/` for the upload endpoints, `src/app/media/[...path]/route.ts` for
+delivery. Check the CSP in `next.config.ts` if a new host is involved.
 
 **Change database structure**: always schema first, then a generated migration. Never hand-edit a
-migration that has already been applied, and never change the database directly. Production is
-migrated by hand with `pnpm db:migrate:prod` (reads `apps/web/.env.production`); there is no
-workflow that does it.
+migration that has already been applied, and never change the database directly. Migrations are
+in `packages/db/migrations-d1/`. Production is migrated by hand with `pnpm db:migrate:prod`; there
+is no workflow that does it.
 
 ---
 
@@ -978,7 +1021,7 @@ or setting `force-dynamic`, removes that page from ISR and puts a database query
 This is why office selection is resolved in the browser.
 
 **Do not bypass the database layer.** Every query goes through the `db` client in
-`packages/db/src/client.ts` and lives in a feature's `queries.ts` or `admin-queries.ts`.
+`src/lib/database/index.ts` (built on `packages/db/src/client.ts`) and lives in a feature's `queries.ts` or `admin-queries.ts`.
 
 **Do not put business logic in shared UI components.** `src/components/` must not know what a
 service or an enquiry is. Pass what it needs as props.
@@ -995,8 +1038,7 @@ Zod schema before touching the database.
 `esc()` (`src/lib/email/templates.ts`).
 
 **Do not expose server-only secrets to the browser.** Only `NEXT_PUBLIC_`-prefixed variables reach
-client code, and that prefix is a decision, not a formality. `CLOUDINARY_API_SECRET`,
-`RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `IP_HASH_SALT` and `BETTER_AUTH_SECRET`
+client code, and that prefix is a decision, not a formality. `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `IP_HASH_SALT` and `BETTER_AUTH_SECRET`
 must stay server-side.
 
 **Do not change database structure without a migration.** Schema first, generated migration
@@ -1035,12 +1077,6 @@ Instead: leave it. If the insert tipped the event over capacity, the row is dele
 registration refused. Test prep solves the same problem differently, with a conditional `UPDATE`
 that claims the seat.
 
-**Search ordering needs `row_number`**
-What can go wrong: removing it from `src/features/search/queries.ts` as unnecessary.
-Why: `UNION ALL` does not promise to preserve each branch's ordering, so results would come back
-arbitrarily ordered and the per-group cut-off would drop the wrong rows.
-Instead: leave it. The slug breaks ties.
-
 **Three tables must stay in one schema module**
 What can go wrong: splitting `users`, `offices` and `media_assets` out of `packages/db/src/schema/core.ts`.
 Why: they reference each other, and TypeScript cannot infer a table type across a file cycle.
@@ -1048,7 +1084,7 @@ Instead: keep them together. The comment at the top of the file says so.
 
 **A content table stores an image id, not a URL**
 What can go wrong: selecting `static_path` directly from a joined `media_assets` row.
-Why: that silently ignores Cloudinary rows, whose path is null, and the image renders blank.
+Why: that silently ignores uploaded rows, whose path is null, and the image renders blank.
 Instead: select `kind`, `staticPath` and `cloudinaryPublicId` together and call `mediaUrl()`.
 
 **Turnstile fails closed in production**
@@ -1057,12 +1093,11 @@ Why: with no secret in production, `verifyTurnstile()` returns false and every s
 refused. Locally, it passes.
 Instead: make sure the variable is set in the hosting environment.
 
-**Cloudinary assets are not deleted with their rows**
-What can go wrong: assuming deleting a media record removes the file.
-Why: `deleteImage()` exists in `src/lib/integrations/cloudinary.ts` but is not called from
-`src/features/media/actions.ts`. The Cloudinary file is left behind.
-Instead: know that this is the current behaviour before writing code that depends on either
-outcome.
+**`cloudinary_public_id` holds the R2 asset id**
+What can go wrong: reading the column name and assuming a Cloudinary file is behind it.
+Why: uploads write `kind = "r2"` and put the R2 public id in `cloudinary_public_id`. The name was
+kept so the schema did not change.
+Instead: treat it as the asset id, and use `mediaUrl()` to get a URL.
 
 **`redirects` has a table but no admin screen**
 What can go wrong: looking for the screen because `src/lib/seo/redirects.ts` serves redirects
@@ -1075,54 +1110,61 @@ Why: the table and the serving code exist, but there is no page under
 ## 19. Production setup
 
 ```text
-Vercel
+Cloudflare Worker (OpenNext)
    ↓
 The Next.js application
    ↓
-Neon PostgreSQL
+D1 (DB)
 ```
 
 External services:
 
 ```text
-Cloudinary  → images
-Resend      → email
-Cloudflare  → Turnstile bot checks and R2 backups
+R2 (MEDIA)    → uploaded originals, media catalog, ISR cache bucket
+Images        → resizing on request
+Stream        → video processing and playback
+Resend        → email
+Cloudflare    → Turnstile bot checks
 Google Tag Manager → analytics
 ```
 
-**Deployment.** Push to `main`. Vercel builds and releases the app from `apps/web`. Roll back
-with Promote on an older deployment.
+The Worker, its routes (`goodluck.services/*`), and every binding are in `apps/web/wrangler.jsonc`.
+Bindings: `DB` (D1), `MEDIA` and `NEXT_INC_CACHE_R2_BUCKET` (R2), `IMAGES`, `STREAM`, `ASSETS`,
+`WORKER_SELF_REFERENCE`, and two Durable Objects for the OpenNext cache queue and tag cache.
 
-**Database.** Neon Postgres, `main` branch. Schema changes are applied BY HAND, not by Vercel and
-not by any workflow: put the live string in `apps/web/.env.production` and run
-`pnpm db:migrate:prod`. If code needs the new structure, migrate before pushing the code.
+**Deployment.** Deploys are run by hand, there is no deploy workflow:
+`pnpm deploy:cloudflare -- --secrets-file <private worker-secrets.json>`. The script
+`apps/web/scripts/cloudflare/deploy.mjs` is pinned to the `goodluck` Worker and its account, and
+refuses a secrets file that is missing a runtime value or holds anything extra. Secrets and deploy
+detail are in `docs/cloudflare.md`.
 
-**CI.** `.github/workflows/ci.yml` runs typecheck, lint, tests and a build on every pull
-request, against the database named by the `TEST_DATABASE_URL` secret.
+**Database.** D1 database `goodluck`. Schema changes are applied BY HAND, not by the deploy and not
+by any workflow: run `pnpm db:migrate:prod`. If code needs the new structure, migrate before
+deploying the code.
 
-**Backups.** `.github/workflows/backup.yml` runs three jobs: a daily database dump to Cloudflare
-R2 with 30-day retention, a weekly copy of the Cloudinary originals to R2, and a Monday freshness
-check that opens an issue if either backup has gone stale. Setup (bucket, R2 token, GitHub
-secrets) is in `docs/backups.md`. Restore steps are in `docs/when-something-breaks.md`.
+**CI.** `.github/workflows/ci.yml` runs on every pull request: `pnpm db:migrate:dev`, a CI seed
+script, typecheck, lint, tests and `pnpm build:cloudflare`. It needs no database secret, because
+it uses a local D1 database. `.github/workflows/skills.yml` checks the agent skills.
 
-**Environment variables**, by purpose. Values live in the hosting project's settings, never in a
-file in the repository. `.env.example` is the annotated list.
+**Backups.** There is no backup workflow and no schedule. D1 Time Travel is the recovery option.
+Retention depends on the account plan. See `docs/cloudflare.md` before touching live data.
+
+**Environment variables.** The runtime takes eight values and one optional one. Production values
+go in the private secrets file given to the deploy, never in a file in the repository. Local values
+go in `apps/web/.env.local`. `.env.example` is the annotated list. The database and media need no
+variable, they use the `DB`, `MEDIA`, `IMAGES` and `STREAM` bindings.
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Neon connection string |
 | `BETTER_AUTH_SECRET` | signs auth material |
 | `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL` | the site's own origin, both required |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | public, appears in every delivery URL |
-| `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | signing uploads and deletes |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | email. The from domain must be verified with Resend. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the bot check |
 | `IP_HASH_SALT` | hashes IPs for rate limiting. Changing it resets rate limits. |
-| `NEXT_PUBLIC_GTM_ID` | analytics container. A `gtm_id` settings row overrides it. |
+| `NEXT_PUBLIC_GTM_ID` | optional. Analytics container. A `gtm_id` settings row overrides it. |
 
 **Caching in production.** Public pages are ISR at five minutes, plus immediate revalidation when
-an admin saves. Static files under `/images` and `/brand` are cached for an hour and then
+an admin saves. The stored pages live in an R2 bucket through OpenNext. Static files under `/images` and `/brand` are cached for an hour and then
 revalidated, because their names stay the same when the file behind one is replaced and an
 immutable header would hide the replacement for a year. The admin, the form endpoints and the
 exports are never cached.
@@ -1133,11 +1175,11 @@ CSP is restrictive. Adding a new script, font, image or API host means editing i
 blocks the request with no visible error.
 
 **How content reaches production.** Staff edit at `/admin` on the live site and it writes to the
-production Neon database. Content does not travel through the repository and a content change
+production D1 database. Content does not travel through the repository and a content change
 needs no deploy.
 
 **Health check.** `GET /api/health` runs `select 1` and answers 200 or 503. It never returns the
-driver's error message, because that carries the connection string.
+driver's error message.
 
 ---
 
@@ -1149,21 +1191,27 @@ pnpm dev         # start the local development server on :3000
 pnpm typecheck   # check every type without building. The fastest useful check.
 pnpm lint        # check code style and catch common mistakes
 pnpm test        # run the test suite once (Vitest)
-pnpm build       # produce the production build, including prerendered pages
+pnpm build       # produce the Next.js production build, including prerendered pages
+pnpm build:cloudflare    # build the Worker bundle, as CI does
+pnpm preview:cloudflare  # run the built Worker locally
+pnpm db:migrate:dev      # create or update the local D1 database
 ```
 
 All of these run from the repository root and delegate to the right package.
 
-The local database is the Neon branch named by `DATABASE_URL` in `apps/web/.env.local`.
+The local database is a local D1 database created by `pnpm db:migrate:dev`. Run it before `pnpm dev`
+on a fresh checkout. `apps/web/.env.local` holds the other runtime values, copied from
+`.env.example`.
 
 **Before considering a change complete**, run `pnpm typecheck`, `pnpm lint` and `pnpm test`. These
 are the three CI runs on every pull request, so a failure here is a failure there. `pnpm build` is
 slower and is only needed when you have changed something that affects the build itself: route
 configuration, `generateStaticParams`, `next.config.ts`.
 
-Tests live in `tests/`, mirroring `src/`. Some need a database and skip themselves when
-`DATABASE_URL` is not set, so a green run with no database is not a full run. The suite never
-calls a real external service: Resend, Cloudinary and Turnstile are mocked.
+Tests live in `tests/`, mirroring `src/`. The database tests build a disposable local D1
+database from `packages/db/migrations-d1/` for each run (`tests/db/fixture.ts`), so nothing is
+set up by hand and nothing touches production. The suite never calls a real external service:
+Resend and Turnstile are mocked.
 
 Read `CLAUDE.md` before committing. It covers commit format, comment policy, and what not to
 change.
@@ -1201,11 +1249,14 @@ database can be brought to the same shape.
 
 **Slug**: the URL-safe name of a record. `visa-guidance` in `/services/visa-guidance`.
 
-**Cloudinary**: the service that stores uploaded images and delivers them resized and re-encoded.
+**D1**: Cloudflare's SQLite database, reached through the `DB` binding.
+
+**R2**: Cloudflare's object storage. Holds uploaded originals, the media catalog and the page cache.
+
+**Binding**: a named connection from the Worker to a Cloudflare resource, declared in
+`apps/web/wrangler.jsonc` (`DB`, `MEDIA`, `IMAGES`, `STREAM`).
 
 **Resend**: the service that delivers the site's email.
-
-**Neon**: the company that hosts the PostgreSQL database.
 
 **Turnstile**: Cloudflare's bot check on the public forms. Usually invisible to the visitor.
 
