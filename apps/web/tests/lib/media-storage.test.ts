@@ -117,3 +117,25 @@ test("a ready upload can be retried without writing or ingesting again", async (
   expect(bindings.bucket.put).not.toHaveBeenCalled();
   expect(bindings.stream.upload).not.toHaveBeenCalled();
 });
+
+const photo = {
+  ...session, publicId: "goodluck/general/photo", resourceType: "image" as const,
+  originalKey: "originals/image/upload", filename: "photo.jpg", mimeType: "image/jpeg",
+};
+const storedImage = (format: string) => {
+  const id = "a7dfd32b-8744-46f5-87db-a973536a2341";
+  bindings.bucket.put.mockResolvedValue({ etag: "lock" });
+  bindings.bucket.get.mockImplementation(async (key: string) => key === `uploads/${id}.json` ? { json: async () => photo }
+    : key === photo.originalKey ? { size: 100, body: "bytes" } : null);
+  bindings.images.info.mockResolvedValue({ format, fileSize: 100, width: 10, height: 8 });
+  return finishUpload(id, photo, [{ partNumber: 1, etag: "etag" }], "https://example.invalid");
+};
+
+test("a PNG saved with a .jpg name is recorded as the PNG it is", async () => {
+  const result = await storedImage("image/png");
+  expect(result.stage === "ready" && result.manifest.mimeType).toBe("image/png");
+});
+
+test("an unsupported image is refused even when its name says JPEG", async () => {
+  await expect(storedImage("image/heic")).rejects.toThrow("not supported");
+});

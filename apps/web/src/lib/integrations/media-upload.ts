@@ -15,12 +15,14 @@ const sessionSchema = z.discriminatedUnion("stage", [
 type UploadSession = z.infer<typeof sessionSchema>;
 const sessionKey = (id: string) => `uploads/${id}.json`;
 
+const imageType = z.enum(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+
 export const uploadRequest = z.object({
   resourceType: z.enum(["image", "video"]),
   folder: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).default("general"),
   publicId: z.string().min(1).max(300).optional(),
   filename: z.string().min(1).max(200),
-  mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/avif", "video/mp4", "video/webm"]),
+  mimeType: z.enum([...imageType.options, "video/mp4", "video/webm"]),
   size: z.number().int().positive().max(30 * 1000 * 1000 * 1000),
 }).refine((input) => input.mimeType.startsWith(`${input.resourceType}/`), { error: "File format does not match the upload", path: ["mimeType"] });
 
@@ -125,10 +127,12 @@ async function completeUpload(id: string, session: UploadSession, parts: z.infer
     return pollUpload(id, processing);
   }
   const info = await images.info(original.body);
-  if (info.format !== session.mimeType || !("width" in info) || !("height" in info)) throw new Error("This image format is not supported.");
+  // The browser names the type from the file extension. The bytes decide what is stored.
+  const format = imageType.safeParse(info.format);
+  if (!format.success || !("width" in info)) throw new Error("This image format is not supported.");
   const manifest = assetManifest.parse({
     version: 1, publicId: session.publicId, resourceType: session.resourceType,
-    originalKey: session.originalKey, filename: session.filename, mimeType: session.mimeType,
+    originalKey: session.originalKey, filename: session.filename, mimeType: format.data,
     width: info.width, height: info.height, bytes: original.size, createdAt: new Date().toISOString(), stream: null,
   });
   await publishManifest(manifest);
