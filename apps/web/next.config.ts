@@ -25,6 +25,7 @@ const scriptSrc = [
   "https://www.googletagmanager.com",
   "https://www.google-analytics.com",
   "https://challenges.cloudflare.com",
+  "https://static.cloudflareinsights.com/beacon.min.js/",
 ];
 
 const csp = [
