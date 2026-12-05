@@ -1,7 +1,8 @@
 import { mediaBindings, readManifest } from "@/lib/integrations/media-storage";
 import { byteRange, imageFormat, responseBody } from "@/lib/integrations/media-response";
 import { readUpload } from "@/lib/integrations/media-upload";
-import { WIDE_IMAGE_WIDTHS } from "@/lib/utils/media-url";
+import { archivedVideos } from "@/lib/integrations/archived-videos";
+import { assetUrl, WIDE_IMAGE_WIDTHS } from "@/lib/utils/media-url";
 
 export const dynamic = "force-dynamic";
 
@@ -20,18 +21,26 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
     if ((type !== "image" && type !== "video") || parts.length === 0 || parts.some((part) => !part || part === "." || part === "..")) {
       return new Response(null, { status: 404 });
     }
-    const asset = await readManifest(type, parts.join("/"));
-    if (!asset) return new Response(null, { status: 404 });
+    const publicId = parts.join("/");
+    const manifest = await readManifest(type, publicId);
+    const archived = type === "video" && !manifest ? archivedVideos.get(publicId) : undefined;
+    const asset = manifest ?? archived;
+    if (!asset || (type === "video" && !asset.originalKey.startsWith("originals/video/"))) {
+      return new Response(null, { status: 404 });
+    }
     const url = new URL(request.url);
     const mode = url.searchParams.get("mode") ?? "original";
-    if (type === "video" && (mode === "stream" || mode === "poster")) {
-      if (!asset.stream) return new Response("This video is still processing.", { status: 503, headers: { "retry-after": "5" } });
-      const target = new URL(mode === "stream" ? asset.stream.hls : asset.stream.poster);
+    if (archived && mode === "poster") {
+      return Response.redirect(new URL(assetUrl(archived.poster, 320), url), 302);
+    }
+    if (manifest && type === "video" && (mode === "stream" || mode === "poster")) {
+      if (!manifest.stream) return new Response("This video is still processing.", { status: 503, headers: { "retry-after": "5" } });
+      const target = new URL(mode === "stream" ? manifest.stream.hls : manifest.stream.poster);
       if (mode === "poster") target.searchParams.set("width", "320");
       return Response.redirect(target.toString(), 302);
     }
     originalKey = asset.originalKey;
-    mimeType = asset.mimeType;
+    mimeType = manifest?.mimeType ?? "video/mp4";
     const width = Number(url.searchParams.get("width"));
     if (type === "image" && width && mimeType !== "image/svg+xml") {
       if (![40, 48, 64, 80, 96, 112, 120, 160, 240, 840, ...WIDE_IMAGE_WIDTHS].some((allowed) => allowed === width)) return new Response(null, { status: 400 });

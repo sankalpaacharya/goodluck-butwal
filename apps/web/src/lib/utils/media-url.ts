@@ -58,8 +58,3 @@ export function videoUrl(path: string) {
   const id = mediaIdentity(path);
   return id ? deliveryUrl("video", id) : path;
 }
-
-export function videoStreamUrl(path: string) {
-  const id = mediaIdentity(path);
-  return id ? deliveryUrl("video", id, "stream") : path;
-}

@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { assetId, assetSrcSet, assetUrl, mediaIdentity, mediaUrl, videoStreamUrl, videoUrl } from "@/lib/utils/media-url";
+import { assetId, assetSrcSet, assetUrl, mediaIdentity, mediaUrl, videoUrl } from "@/lib/utils/media-url";
 
 test("static paths retain their migrated catalog identities", () => {
   expect(assetId("/images/hero/sky-v2.webp")).toBe("goodluck/hero/sky-v2");
@@ -42,7 +42,6 @@ test("unrelated external URLs and inline images are unchanged", () => {
   }
 });
 
-test("video playback and original archive have distinct delivery URLs", () => {
-  expect(videoStreamUrl("/videos/visa.mp4")).toBe("/media/video/goodluck/videos/visa?mode=stream");
+test("public video playback uses the original archive", () => {
   expect(videoUrl("/videos/visa.mp4")).toBe("/media/video/goodluck/videos/visa?mode=original");
 });

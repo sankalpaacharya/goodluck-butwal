@@ -1,20 +1,23 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 
 const bindings = vi.hoisted(() => ({
-  get: vi.fn(), transform: vi.fn(), output: vi.fn(),
+  get: vi.fn(), head: vi.fn(), readManifest: vi.fn(), transform: vi.fn(), output: vi.fn(),
 }));
 vi.mock("@/lib/integrations/media-storage", () => ({
   mediaBindings: () => ({
-    bucket: { get: bindings.get },
+    bucket: { get: bindings.get, head: bindings.head },
     images: { input: () => ({ transform: bindings.transform }) },
   }),
-  readManifest: async () => ({ originalKey: "originals/image/fixture", mimeType: "image/png" }),
+  readManifest: bindings.readManifest,
 }));
 vi.mock("@/lib/integrations/media-upload", () => ({ readUpload: async () => null }));
 const { GET } = await import("@/app/media/[...path]/route");
 
 beforeEach(() => {
   vi.resetAllMocks();
+  bindings.readManifest.mockResolvedValue({ originalKey: "originals/image/fixture", mimeType: "image/png" });
   bindings.get.mockResolvedValue({ body: new ReadableStream() });
   bindings.transform.mockReturnValue({ output: bindings.output });
   bindings.output.mockResolvedValue({ response: () => new Response("image", { headers: { "content-type": "image/png" } }) });
@@ -39,4 +42,53 @@ test("unsupported widths are rejected before reading an original or transforming
   expect(response.status).toBe(400);
   expect(bindings.get).not.toHaveBeenCalled();
   expect(bindings.transform).not.toHaveBeenCalled();
+});
+
+function requestVideo(name: string, query = "") {
+  return GET(new Request(`https://example.invalid/media/video/goodluck/videos/${name}${query}`, {
+    headers: { Range: "bytes=1-2" },
+  }), { params: Promise.resolve({ path: ["video", "goodluck", "videos", name] }) });
+}
+
+test.each([
+  "education-counselling", "goodluck-education", "goodluck-education-loop",
+  "ielts-coaching", "scholarship-guidance", "visa-guidance",
+])("serves byte ranges from the archived %s MP4 without a catalog entry", async (name) => {
+  const bytes = await readFile(new URL(`../../public/videos/${name}.mp4`, import.meta.url));
+  const key = `originals/video/${createHash("sha256").update(bytes).digest("hex")}`;
+  bindings.readManifest.mockResolvedValue(null);
+  bindings.head.mockResolvedValue({ size: bytes.length });
+  bindings.get.mockResolvedValue({ size: bytes.length, body: new Blob([bytes.subarray(1, 3)]).stream() });
+
+  const response = await requestVideo(name);
+
+  expect(response.status).toBe(206);
+  expect(bindings.get).toHaveBeenCalledWith(key, { range: { offset: 1, length: 2 } });
+  expect(response.headers.get("content-range")).toBe(`bytes 1-2/${bytes.length}`);
+  expect(response.headers.get("content-type")).toBe("video/mp4");
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes.subarray(1, 3));
+});
+
+test.each([
+  ["goodluck-education", "hero/film-poster"],
+  ["goodluck-education-loop", "hero/film-poster"],
+  ["scholarship-guidance", "services/scholarship-guidance-poster"],
+])("serves the existing poster for %s", async (name, poster) => {
+  bindings.readManifest.mockResolvedValue(null);
+  const response = await requestVideo(name, "?mode=poster");
+  expect(response.status).toBe(302);
+  expect(new URL(response.headers.get("location")!).pathname).toBe(`/media/image/goodluck/${poster}`);
+});
+
+test("an unknown video cannot select an R2 original", async () => {
+  bindings.readManifest.mockResolvedValue(null);
+  expect((await requestVideo("originals/video/private")).status).toBe(404);
+  expect(bindings.head).not.toHaveBeenCalled();
+  expect(bindings.get).not.toHaveBeenCalled();
+});
+
+test("a video manifest cannot serve an object outside originals/video", async () => {
+  bindings.readManifest.mockResolvedValue({ originalKey: "originals/image/private", mimeType: "video/mp4" });
+  expect((await requestVideo("visa-guidance")).status).toBe(404);
+  expect(bindings.head).not.toHaveBeenCalled();
 });

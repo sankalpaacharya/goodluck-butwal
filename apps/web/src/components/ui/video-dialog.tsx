@@ -4,40 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Play, X } from "lucide-react";
 import { AnimatePresence, m } from "framer-motion";
-import { assetUrl, videoStreamUrl, videoUrl } from "@/lib/utils/media-url";
+import { assetUrl, videoUrl } from "@/lib/utils/media-url";
 import { CARD_SIZES, Img } from "@/components/ui/img";
-
-function useAdaptiveSource(ref: { current: HTMLVideoElement | null }, enabled: boolean, src: string) {
-  useEffect(() => {
-    const v = ref.current;
-    if (!enabled || !v) return;
-    const stream = videoStreamUrl(src);
-    if (typeof MediaSource === "undefined") {
-      v.src = stream;
-      return;
-    }
-
-    let cancelled = false;
-    let hls: { destroy: () => void } | undefined;
-    void import("hls.js").then(({ default: Hls }) => {
-      if (cancelled) return;
-      if (!Hls.isSupported()) {
-        v.src = videoUrl(src);
-        return;
-      }
-      const instance = new Hls();
-      hls = instance;
-      instance.loadSource(stream);
-      instance.attachMedia(v);
-    });
-
-    return () => {
-      cancelled = true;
-      hls?.destroy();
-    };
-  }, [enabled, src, ref]);
-
-}
 
 // Portalled to <body>: the thumbnail sits inside a card link, and the play button must not navigate it.
 export function VideoDialog({ src, poster, title, inline, prefetch, bare, className = "" }: { src: string; poster?: string; title: string; inline?: boolean; prefetch?: boolean; bare?: boolean; className?: string }) {
@@ -47,7 +15,7 @@ export function VideoDialog({ src, poster, title, inline, prefetch, bare, classN
   // back does not restart the download.
   const [mounted, setMounted] = useState(false);
   const loop = useRef<HTMLVideoElement>(null);
-  const player = useRef<HTMLVideoElement>(null);
+  const source = videoUrl(src);
   if ((inline || prefetch) && !mounted) setMounted(true);
   useEffect(() => {
     const v = loop.current;
@@ -55,9 +23,6 @@ export function VideoDialog({ src, poster, title, inline, prefetch, bare, classN
     if (inline) void v.play().catch(() => {});
     else v.pause();
   }, [inline, mounted]);
-
-  useAdaptiveSource(loop, mounted || !poster, src);
-  useAdaptiveSource(player, open, src);
 
   useEffect(() => {
     if (!open) return;
@@ -87,7 +52,7 @@ export function VideoDialog({ src, poster, title, inline, prefetch, bare, classN
             flash through. With no poster the video mounts straight away and paints its own first
             frame, reading only the header until the card is warmed. */}
         {(mounted || !poster) && (
-          <video ref={loop} poster={poster && assetUrl(poster, 640)} muted loop playsInline preload={mounted ? "auto" : "metadata"} disablePictureInPicture disableRemotePlayback className="absolute inset-0 size-full object-cover transition-[filter] duration-200 ease-out group-hover:brightness-[0.85]" />
+          <video ref={loop} src={source} poster={poster && assetUrl(poster, 640)} muted loop playsInline preload={mounted ? "auto" : "metadata"} disablePictureInPicture disableRemotePlayback className="absolute inset-0 size-full object-cover transition-[filter] duration-200 ease-out group-hover:brightness-[0.85]" />
         )}
         {!bare && (
           <span className="absolute inset-0 flex scale-90 items-center justify-center transition-transform duration-200 ease-out group-hover:scale-100">
@@ -133,7 +98,7 @@ export function VideoDialog({ src, poster, title, inline, prefetch, bare, classN
                     <X className="size-5" />
                   </button>
                   <div className="overflow-hidden rounded-2xl border-2 border-white bg-black">
-                    <video ref={player} title={title} controls autoPlay playsInline className="block h-[min(85vh,760px)] w-auto max-w-[92vw]" />
+                    <video src={source} title={title} controls autoPlay playsInline className="block h-[min(85vh,760px)] w-auto max-w-[92vw]" />
                   </div>
                 </m.div>
               </m.div>
