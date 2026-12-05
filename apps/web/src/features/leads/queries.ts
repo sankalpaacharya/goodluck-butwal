@@ -163,7 +163,12 @@ export async function listConsultations(actor: Actor, f: LeadFilters) {
 
   const [rows, [total]] = await Promise.all([
     db
-      .select(consultationColumns)
+      .select({
+        ...consultationColumns,
+        clashes: sql<boolean>`${consultations.status} = 'pending' and
+          count(*) filter (where ${consultations.status} = 'pending')
+          over (partition by ${consultations.preferredDate}, ${consultations.preferredTime}) > 1`.mapWith(Boolean),
+      })
       .from(consultations)
       .leftJoin(offices, eq(consultations.officeId, offices.id))
       .leftJoin(services, eq(consultations.serviceId, services.id))
@@ -174,22 +179,7 @@ export async function listConsultations(actor: Actor, f: LeadFilters) {
     db.select({ n: count() }).from(consultations).where(where),
   ]);
 
-  // Two pending requests at the same moment cannot both be kept, so the list flags them.
-  const seen = new Map<string, number>();
-  for (const row of rows) {
-    if (row.status !== "pending") continue;
-    const slot = `${row.preferredDate} ${row.preferredTime}`;
-    seen.set(slot, (seen.get(slot) ?? 0) + 1);
-  }
-
-  return {
-    rows: rows.map((row) => ({
-      ...row,
-      clashes: row.status === "pending" && (seen.get(`${row.preferredDate} ${row.preferredTime}`) ?? 0) > 1,
-    })),
-    total: total.n,
-    page,
-  };
+  return { rows, total: total.n, page };
 }
 
 export async function exportConsultations(actor: Actor, f: LeadFilters) {
