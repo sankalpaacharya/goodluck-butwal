@@ -179,13 +179,15 @@ const REFERENCES: {
 ];
 
 // Rich text embeds an asset by URL, and every one of those URLs carries the public id.
-const RICH_TEXT: ((like: string) => Promise<{ n: number }[]>)[] = [
-  (like) => db.select({ n: count() }).from(posts).where(sql`${posts.bodyHtml} like ${like}`),
-  (like) => db.select({ n: count() }).from(events).where(sql`${events.descriptionHtml} like ${like}`),
-  (like) => db.select({ n: count() }).from(institutions).where(sql`${institutions.descriptionHtml} like ${like}`),
-  (like) => db.select({ n: count() }).from(courses).where(sql`${courses.descriptionHtml} like ${like}`),
-  (like) => db.select({ n: count() }).from(courses).where(sql`${courses.entryRequirementsHtml} like ${like}`),
-];
+const RICH_TEXT = [
+  [posts, posts.bodyHtml],
+  [events, events.descriptionHtml],
+  [institutions, institutions.descriptionHtml],
+  [courses, courses.descriptionHtml],
+  [courses, courses.entryRequirementsHtml],
+  [teamMembers, teamMembers.bioHtml],
+  [testPrepCourses, testPrepCourses.descriptionHtml],
+] as const;
 
 export type Usage = { kind: string; label: string };
 
@@ -213,8 +215,9 @@ export async function findUsage(id: string): Promise<Usage[]> {
 
 export async function findInRichText(publicId: string) {
   let total = 0;
-  for (const body of RICH_TEXT) {
-    const [row] = await body(`%${publicId}%`);
+  for (const [table, column] of RICH_TEXT) {
+    const [row] = await db.select({ n: count() }).from(table)
+      .where(sql`instr(lower(${column}), lower(${publicId})) > 0`);
     total += row.n;
   }
   return total;
