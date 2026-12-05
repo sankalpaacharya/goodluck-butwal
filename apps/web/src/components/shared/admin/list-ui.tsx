@@ -121,9 +121,12 @@ export function EditLink({ href, label = "Edit" }: { href: string; label?: strin
   );
 }
 
-export function RowActionsTrigger({ label = "More actions" }: { label?: string }) {
+export function RowActionsTrigger({
+  label = "More actions",
+  ...props
+}: React.ComponentProps<typeof Button> & { label?: string }) {
   return (
-    <Button variant="ghost" size="icon-sm">
+    <Button variant="ghost" size="icon-sm" {...props}>
       <MoreHorizontal />
       <span className="sr-only">{label}</span>
     </Button>
