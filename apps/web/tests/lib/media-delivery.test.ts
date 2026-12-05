@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
+import migratedVideos from "../../scripts/cloudflare/archived-video-manifests.json";
 
 const bindings = vi.hoisted(() => ({
   get: vi.fn(), head: vi.fn(), readManifest: vi.fn(), transform: vi.fn(), output: vi.fn(),
@@ -50,34 +51,36 @@ function requestVideo(name: string, query = "") {
   }), { params: Promise.resolve({ path: ["video", "goodluck", "videos", name] }) });
 }
 
-test.each([
-  "education-counselling", "goodluck-education", "goodluck-education-loop",
-  "ielts-coaching", "scholarship-guidance", "visa-guidance",
-])("serves byte ranges from the archived %s MP4 without a catalog entry", async (name) => {
-  const bytes = await readFile(new URL(`../../public/videos/${name}.mp4`, import.meta.url));
+test.each(migratedVideos)("serves the original and poster for $publicId from its catalog", async (asset) => {
+  const name = asset.filename.replace(/\.mp4$/, "");
+  const bytes = await readFile(new URL(`../../public/videos/${asset.filename}`, import.meta.url));
   const key = `originals/video/${createHash("sha256").update(bytes).digest("hex")}`;
-  bindings.readManifest.mockResolvedValue(null);
+  bindings.readManifest.mockResolvedValue(asset);
   bindings.head.mockResolvedValue({ size: bytes.length });
   bindings.get.mockResolvedValue({ size: bytes.length, body: new Blob([bytes.subarray(1, 3)]).stream() });
 
   const response = await requestVideo(name);
 
+  expect(bindings.readManifest).toHaveBeenCalledWith("video", asset.publicId);
   expect(response.status).toBe(206);
   expect(bindings.get).toHaveBeenCalledWith(key, { range: { offset: 1, length: 2 } });
   expect(response.headers.get("content-range")).toBe(`bytes 1-2/${bytes.length}`);
   expect(response.headers.get("content-type")).toBe("video/mp4");
   expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes.subarray(1, 3));
+
+  const poster = await requestVideo(name, "?mode=poster");
+  const expected = name.startsWith("goodluck-education") ? "hero/film-poster" : `services/${name}-poster`;
+  expect(poster.status).toBe(302);
+  expect(new URL(poster.headers.get("location")!).pathname).toBe(`/media/image/goodluck/${expected}`);
 });
 
-test.each([
-  ["goodluck-education", "hero/film-poster"],
-  ["goodluck-education-loop", "hero/film-poster"],
-  ["scholarship-guidance", "services/scholarship-guidance-poster"],
-])("serves the existing poster for %s", async (name, poster) => {
+test.each(migratedVideos)("requires a catalog entry even for $filename", async ({ filename }) => {
+  const name = filename.replace(/\.mp4$/, "");
   bindings.readManifest.mockResolvedValue(null);
-  const response = await requestVideo(name, "?mode=poster");
-  expect(response.status).toBe(302);
-  expect(new URL(response.headers.get("location")!).pathname).toBe(`/media/image/goodluck/${poster}`);
+  expect((await requestVideo(name)).status).toBe(404);
+  expect((await requestVideo(name, "?mode=poster")).status).toBe(404);
+  expect(bindings.head).not.toHaveBeenCalled();
+  expect(bindings.get).not.toHaveBeenCalled();
 });
 
 test("an unknown video cannot select an R2 original", async () => {
