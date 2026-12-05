@@ -58,7 +58,7 @@ test("deleting a video removes its Stream copy and R2 original and manifest", as
   expect(bindings.bucket.delete).toHaveBeenCalledWith([asset.originalKey, manifestKey("video", asset.publicId)]);
 });
 
-test("upload input enforces supported types and the Stream file-size boundary", () => {
+test("upload input enforces supported types and the file-size boundary", () => {
   const input = { resourceType: "video", filename: "film.mp4", mimeType: "video/mp4", size: 30_000_000_000 };
   expect(uploadRequest.safeParse(input).success).toBe(true);
   expect(uploadRequest.safeParse({ ...input, size: 30_000_000_001 }).success).toBe(false);
@@ -88,24 +88,40 @@ test("chunk upload rejects missing and incorrectly sized parts", async () => {
   expect(bindings.bucket.resumeMultipartUpload).not.toHaveBeenCalled();
 });
 
-test("a processing video does not replace the visible manifest", async () => {
+test.each([false, true])("publishes an R2 video without Stream (replacing: %s)", async (replace) => {
+  const id = "a7dfd32b-8744-46f5-87db-a973536a2341";
+  const key = manifestKey("video", session.publicId);
+  const previous = {
+    ...asset, resourceType: "video", publicId: session.publicId, originalKey: "originals/video/previous",
+    stream: { id: "old", hls: "https://example.org/old.m3u8", poster: "https://example.org/old.jpg" },
+  };
+  bindings.bucket.put.mockResolvedValue({ etag: "lock" });
+  bindings.bucket.get.mockImplementation(async (name: string) => {
+    if (name === `uploads/${id}.json`) return { json: async () => session };
+    if (name === session.originalKey) return { size: 100, arrayBuffer: () => new Blob(["0000ftypisom"]).arrayBuffer() };
+    return replace && name === key ? { json: async () => previous } : null;
+  });
+  const result = await finishUpload(id, session, [{ partNumber: 1, etag: "etag" }]);
+  expect(result).toMatchObject({ stage: "ready", manifest: { stream: null, originalKey: session.originalKey, mimeType: "video/mp4" } });
+  expect(bindings.bucket.put).toHaveBeenCalledWith(key, expect.any(String),
+    expect.objectContaining({ customMetadata: { asset: JSON.stringify(result.stage === "ready" && result.manifest) } }));
+  expect(bindings.stream.upload).not.toHaveBeenCalled();
+  expect(bindings.stream.video).not.toHaveBeenCalled();
+});
+
+test("a mislabeled video is rejected before publishing a catalog", async () => {
   const id = "a7dfd32b-8744-46f5-87db-a973536a2341";
   bindings.bucket.put.mockResolvedValue({ etag: "lock" });
   bindings.bucket.get.mockImplementation(async (key: string) => key === `uploads/${id}.json`
-    ? { json: async () => session } : { size: 100 });
-  bindings.stream.upload.mockResolvedValue({ id: "stream-id" });
-  bindings.stream.video.mockReturnValue({ details: async () => ({ readyToStream: false, status: { state: "inprogress" } }) });
-  const result = await finishUpload(id, session, [{ partNumber: 1, etag: "etag" }], "https://example.invalid");
-  expect(result.stage).toBe("processing");
-  expect(bindings.bucket.put.mock.calls.every(([key]) => key.startsWith("uploads/"))).toBe(true);
-  expect(bindings.stream.upload).toHaveBeenCalledWith(`https://example.invalid/media/source/${id}`, expect.objectContaining({ creator: "actor-id" }));
+    ? { json: async () => session } : { size: 100, arrayBuffer: () => new Blob(["plain text"]).arrayBuffer() });
+  await expect(finishUpload(id, session, [{ partNumber: 1, etag: "etag" }])).rejects.toThrow("video format");
+  expect(bindings.bucket.put.mock.calls.some(([key]) => key.startsWith("catalog/"))).toBe(false);
 });
-
 
 test("duplicate completion does not start another Stream ingest", async () => {
   bindings.bucket.put.mockResolvedValue(null);
   await expect(finishUpload("a7dfd32b-8744-46f5-87db-a973536a2341", session,
-    [{ partNumber: 1, etag: "etag" }], "https://example.invalid")).rejects.toThrow("already being processed");
+    [{ partNumber: 1, etag: "etag" }])).rejects.toThrow("already being processed");
   expect(bindings.stream.upload).not.toHaveBeenCalled();
 });
 
@@ -113,7 +129,7 @@ test("a ready upload can be retried without writing or ingesting again", async (
   const ready = { ...session, stage: "ready" as const, manifest: {
     ...asset, version: 1 as const, resourceType: "image" as const,
   } };
-  expect(await finishUpload("a7dfd32b-8744-46f5-87db-a973536a2341", ready, [], "https://example.invalid")).toBe(ready);
+  expect(await finishUpload("a7dfd32b-8744-46f5-87db-a973536a2341", ready, [])).toBe(ready);
   expect(bindings.bucket.put).not.toHaveBeenCalled();
   expect(bindings.stream.upload).not.toHaveBeenCalled();
 });
@@ -128,7 +144,7 @@ const storedImage = (format: string) => {
   bindings.bucket.get.mockImplementation(async (key: string) => key === `uploads/${id}.json` ? { json: async () => photo }
     : key === photo.originalKey ? { size: 100, body: "bytes" } : null);
   bindings.images.info.mockResolvedValue({ format, fileSize: 100, width: 10, height: 8 });
-  return finishUpload(id, photo, [{ partNumber: 1, etag: "etag" }], "https://example.invalid");
+  return finishUpload(id, photo, [{ partNumber: 1, etag: "etag" }]);
 };
 
 test("a PNG saved with a .jpg name is recorded as the PNG it is", async () => {

@@ -1,8 +1,11 @@
+import type { R2ObjectBody } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { assetManifest, mediaBindings, readManifest, writeManifest } from "./media-storage";
 
 export const PART_SIZE = 8 * 1024 * 1024;
+const dimensions = z.object({ width: z.int().positive().max(65535), height: z.int().positive().max(65535) });
 const base = z.object({
+  dimensions: dimensions.optional(),
   actorId: z.string(), publicId: z.string(), resourceType: z.enum(["image", "video"]),
   originalKey: z.string().startsWith("originals/"), filename: z.string(), mimeType: z.string(),
   size: z.number().int().positive(), expires: z.number(), uploadId: z.string(),
@@ -18,6 +21,7 @@ const sessionKey = (id: string) => `uploads/${id}.json`;
 const imageType = z.enum(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 
 export const uploadRequest = z.object({
+  dimensions: dimensions.optional(),
   resourceType: z.enum(["image", "video"]),
   folder: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).default("general"),
   publicId: z.string().min(1).max(300).optional(),
@@ -59,7 +63,7 @@ export async function beginUpload(input: z.infer<typeof uploadRequest>, actorId:
   await saveSession(id, {
     stage: "uploading", actorId, publicId: input.publicId ?? `goodluck/${input.folder}/${id}`,
     resourceType: input.resourceType, originalKey, filename: input.filename, mimeType: input.mimeType,
-    size: input.size, expires: Date.now() + 60 * 60 * 1000, uploadId: multipart.uploadId,
+    dimensions: input.dimensions, size: input.size, expires: Date.now() + 60 * 60 * 1000, uploadId: multipart.uploadId,
   });
   return { id, endpoint: `/api/admin/media/upload/${id}`, partSize: PART_SIZE };
 }
@@ -76,9 +80,8 @@ export async function uploadPart(session: UploadSession, part: number, body: Arr
 
 export const uploadedParts = z.array(z.object({ partNumber: z.number().int().positive(), etag: z.string().min(1) })).max(10000);
 
-export async function finishUpload(id: string, session: UploadSession, parts: z.infer<typeof uploadedParts>, origin: string) {
+export async function finishUpload(id: string, session: UploadSession, parts: z.infer<typeof uploadedParts>) {
   if (session.stage === "ready") return session;
-  if (session.stage === "processing") return pollUpload(id, session);
   const { bucket } = mediaBindings();
   const lockKey = `uploads/${id}.lock`;
   const lock = await bucket.put(lockKey, "processing", { onlyIf: { etagDoesNotMatch: "*" } });
@@ -86,7 +89,7 @@ export async function finishUpload(id: string, session: UploadSession, parts: z.
   try {
     const current = await readUpload(id);
     if (!current) throw new Error("This upload expired.");
-    return await completeUpload(id, current, parts, origin);
+    return await completeUpload(id, current, parts);
   } finally {
     await bucket.delete(lockKey);
   }
@@ -95,45 +98,50 @@ export async function finishUpload(id: string, session: UploadSession, parts: z.
 async function publishManifest(manifest: z.infer<typeof assetManifest>) {
   const previous = await readManifest(manifest.resourceType, manifest.publicId);
   await writeManifest(manifest);
-  const { bucket, stream } = mediaBindings();
+  const { bucket } = mediaBindings();
   if (previous?.originalKey && previous.originalKey !== manifest.originalKey) {
     await bucket.delete(previous.originalKey);
   }
-  if (previous?.stream && previous.stream.id !== manifest.stream?.id) {
-    await stream.video(previous.stream.id).delete();
-  }
 }
 
-async function completeUpload(id: string, session: UploadSession, parts: z.infer<typeof uploadedParts>, origin: string) {
-  const { bucket, images, stream } = mediaBindings();
+async function inspectOriginal(original: R2ObjectBody, session: UploadSession) {
+  if (session.resourceType === "image") {
+    const info = await mediaBindings().images.info(original.body);
+    const format = imageType.safeParse(info.format);
+    if (!format.success || !("width" in info)) throw new Error("This image format is not supported.");
+    return { mimeType: format.data, width: info.width, height: info.height };
+  }
+  const header = new Uint8Array(await original.arrayBuffer());
+  const text = new TextDecoder().decode(header);
+  const size = session.dimensions ?? { width: 0, height: 0 };
+  if (String.fromCharCode(...header.subarray(4, 8)) === "ftyp") return { mimeType: "video/mp4", ...size };
+  if (header.length >= 4 && new DataView(header.buffer).getUint32(0) === 0x1a45dfa3 && text.includes("webm")) {
+    return { mimeType: "video/webm", ...size };
+  }
+  throw new Error("This video format is not supported.");
+}
+
+async function completeUpload(id: string, session: UploadSession, parts: z.infer<typeof uploadedParts>) {
+  const { bucket } = mediaBindings();
   if (session.stage === "ready") return session;
-  if (session.stage === "processing") return pollUpload(id, session);
   const count = Math.ceil(session.size / PART_SIZE);
-  if (parts.length !== count || parts.some((part, index) => part.partNumber !== index + 1)) {
+  if (session.stage === "uploading" && (parts.length !== count || parts.some((part, index) => part.partNumber !== index + 1))) {
     throw new Error("Some upload chunks are missing. Retry the file.");
   }
-  let original = await bucket.get(session.originalKey);
-  if (!original) {
+  if (!session.originalKey.startsWith(`originals/${session.resourceType}/`)) throw new Error("Invalid original key.");
+  const video = session.resourceType === "video";
+  const options = video ? { range: { offset: 0, length: 4096 } } : undefined;
+  let original = await bucket.get(session.originalKey, options);
+  if (!original && session.stage === "uploading") {
     await bucket.resumeMultipartUpload(session.originalKey, session.uploadId).complete(parts);
-    original = await bucket.get(session.originalKey);
+    original = await bucket.get(session.originalKey, options);
   }
   if (!original || original.size !== session.size) throw new Error("The stored file size does not match the upload.");
-  if (session.resourceType === "video") {
-    const video = await stream.upload(`${origin}/media/source/${id}`, {
-      creator: session.actorId, meta: { name: session.filename, publicId: session.publicId },
-    });
-    const processing: UploadSession = { ...session, stage: "processing", streamId: video.id };
-    await saveSession(id, processing);
-    return pollUpload(id, processing);
-  }
-  const info = await images.info(original.body);
-  // The browser names the type from the file extension. The bytes decide what is stored.
-  const format = imageType.safeParse(info.format);
-  if (!format.success || !("width" in info)) throw new Error("This image format is not supported.");
+  const metadata = await inspectOriginal(original, session);
   const manifest = assetManifest.parse({
     version: 1, publicId: session.publicId, resourceType: session.resourceType,
-    originalKey: session.originalKey, filename: session.filename, mimeType: format.data,
-    width: info.width, height: info.height, bytes: original.size, createdAt: new Date().toISOString(), stream: null,
+    originalKey: session.originalKey, filename: session.filename, ...metadata,
+    bytes: original.size, createdAt: new Date().toISOString(), stream: null,
   });
   await publishManifest(manifest);
   const ready: UploadSession = { ...session, stage: "ready", manifest };
@@ -143,17 +151,5 @@ async function completeUpload(id: string, session: UploadSession, parts: z.infer
 
 export async function pollUpload(id: string, session: UploadSession) {
   if (session.stage !== "processing") return session;
-  const video = await mediaBindings().stream.video(session.streamId).details();
-  if (video.status.state === "error") throw new Error("The video could not be processed. Check the file and retry.");
-  if (!video.readyToStream) return session;
-  const manifest = assetManifest.parse({
-    version: 1, publicId: session.publicId, resourceType: "video", originalKey: session.originalKey,
-    filename: session.filename, mimeType: session.mimeType, bytes: session.size,
-    width: video.input.width, height: video.input.height, createdAt: new Date().toISOString(),
-    stream: { id: video.id, hls: video.hlsPlaybackUrl, poster: video.thumbnail },
-  });
-  await publishManifest(manifest);
-  const ready: UploadSession = { ...session, stage: "ready", manifest };
-  await saveSession(id, ready);
-  return ready;
+  return finishUpload(id, session, []);
 }

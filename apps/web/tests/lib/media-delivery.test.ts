@@ -92,3 +92,27 @@ test("a video manifest cannot serve an object outside originals/video", async ()
   expect((await requestVideo("visa-guidance")).status).toBe(404);
   expect(bindings.head).not.toHaveBeenCalled();
 });
+
+test("a cataloged R2 video serves ranges to older stream URLs", async () => {
+  bindings.readManifest.mockResolvedValue({ originalKey: "originals/video/new", mimeType: "video/webm", stream: null });
+  bindings.head.mockResolvedValue({ size: 5 });
+  bindings.get.mockResolvedValue({ size: 5, body: new Blob(["ab"]).stream() });
+  const response = await requestVideo("new", "?mode=stream");
+  expect(response.status).toBe(206);
+  expect(response.headers.get("content-type")).toBe("video/webm");
+  expect(await response.text()).toBe("ab");
+});
+
+test("a cataloged video delivers its declared image poster without Stream", async () => {
+  bindings.readManifest.mockResolvedValue({
+    originalKey: "originals/video/new", mimeType: "video/mp4", stream: null, poster: "/images/hero/film-poster.webp",
+  });
+  const response = await requestVideo("new", "?mode=poster");
+  expect(response.status).toBe(302);
+  expect(new URL(response.headers.get("location")!).pathname).toBe("/media/image/goodluck/hero/film-poster");
+});
+
+test("a video with no poster reports a missing image", async () => {
+  bindings.readManifest.mockResolvedValue({ originalKey: "originals/video/new", mimeType: "video/mp4", stream: null });
+  expect((await requestVideo("new", "?mode=poster")).status).toBe(404);
+});

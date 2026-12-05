@@ -45,7 +45,8 @@ export async function recordUpload(input: unknown): Promise<Result> {
   const columns = {
     filename: asset.filename,
     mimeType: `${data.resourceType}/${asset.format}`,
-    sizeBytes: asset.bytes,
+    // The legacy D1 column is signed 32-bit. R2 retains the full file size.
+    sizeBytes: asset.bytes <= 2_147_483_647 ? asset.bytes : null,
     width: asset.width,
     height: asset.height,
   };

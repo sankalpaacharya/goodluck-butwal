@@ -39,7 +39,7 @@ export async function POST(request: Request, context: Context) {
   if (request.headers.get("origin") !== new URL(request.url).origin) return new Response(null, { status: 403 });
   try {
     const parts = uploadedParts.parse(await request.json());
-    const session = await finishUpload(found.id, found.session, parts, new URL(request.url).origin);
+    const session = await finishUpload(found.id, found.session, parts);
     return NextResponse.json({ ok: true, data: { stage: session.stage, publicId: session.publicId } });
   } catch (error) {
     console.error("media upload failed", { step: "finish", reason: (error as Error).message });

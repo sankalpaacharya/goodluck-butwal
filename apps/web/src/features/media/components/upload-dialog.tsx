@@ -29,15 +29,34 @@ type Ticket = { id: string; endpoint: string; partSize: number };
 type Sent = { ok: true } | { ok: false; error: string };
 type UploadReply = { ok: boolean; error?: string; data?: { stage: "uploading" | "processing" | "ready"; publicId: string } };
 
+async function videoDimensions(file: File) {
+  const video = document.createElement("video");
+  const url = URL.createObjectURL(file);
+  try {
+    video.preload = "metadata";
+    return await new Promise<{ width: number; height: number } | undefined>((resolve) => {
+      video.onloadedmetadata = () => resolve(video.videoWidth && video.videoHeight
+        ? { width: video.videoWidth, height: video.videoHeight } : undefined);
+      video.onerror = () => resolve(undefined);
+      video.src = url;
+    });
+  } finally {
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function uploadAsset(
   file: File,
   opts: { resourceType: ResourceType; folder?: string; publicId?: string; altText?: string },
   onProgress: (percent: number) => void,
 ): Promise<Sent> {
   try {
+    const dimensions = opts.resourceType === "video" ? await videoDimensions(file) : undefined;
     const started = await fetch("/api/admin/media/sign", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...opts, filename: file.name, mimeType: file.type, size: file.size }),
+      body: JSON.stringify({ ...opts, dimensions, filename: file.name, mimeType: file.type, size: file.size }),
     });
     const ticket: { ok: boolean; error?: string; data?: Ticket } = await started.json();
     if (!ticket.ok || !ticket.data) return { ok: false, error: plainError(ticket.error, opts.resourceType) };
@@ -55,14 +74,9 @@ export async function uploadAsset(
     const completed = await fetch(ticket.data.endpoint, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(parts),
     });
-    let result: UploadReply = await completed.json();
-    const deadline = Date.now() + 15 * 60 * 1000;
-    while (result.ok && result.data?.stage === "processing" && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      result = await (await fetch(ticket.data.endpoint)).json();
-    }
+    const result: UploadReply = await completed.json();
     if (!result.ok || result.data?.stage !== "ready") {
-      return { ok: false, error: result.error ?? "This video is taking longer to process. Try again later." };
+      return { ok: false, error: result.error ?? "The upload did not finish. Retry the file." };
     }
     const recorded = await recordUpload({ publicId: result.data.publicId, resourceType: opts.resourceType, altText: opts.altText });
     onProgress(100);
@@ -160,9 +174,7 @@ export function UploadDialog({
         <DialogHeader>
           <DialogTitle>Upload {noun}s</DialogTitle>
           <DialogDescription>
-            {video
-              ? "A streaming version is built after the upload, so a new video can take a minute before it plays."
-              : "Pick one or more files. They are added to the library straight away."}
+            Pick one or more files. They are added to the library straight away.
           </DialogDescription>
         </DialogHeader>
 

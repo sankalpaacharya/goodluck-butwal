@@ -18,8 +18,6 @@ import { assetId } from "@/lib/utils/media-url";
 import {
   imageUrl,
   searchAssets,
-  videoPosterUrl,
-  videoStreamUrl,
   type StoredAsset,
   type ResourceType,
 } from "@/lib/integrations/media-storage";
@@ -35,7 +33,7 @@ export type ReferenceRow = {
 
 export type LibraryAsset = StoredAsset & {
   reference: ReferenceRow | null;
-  thumbUrl: string;
+  thumbUrl: string | null;
   viewUrl: string;
 };
 
@@ -79,8 +77,8 @@ export async function listLibrary(opts: { resourceType: ResourceType; q?: string
   const assets: LibraryAsset[] = page.assets.map((asset) => ({
     ...asset,
     reference: references.get(asset.publicId) ?? null,
-    thumbUrl: video ? videoPosterUrl(asset.publicId) : imageUrl(asset.publicId, 320),
-    viewUrl: video ? videoStreamUrl(asset.publicId) : imageUrl(asset.publicId, 1280),
+    thumbUrl: video ? asset.posterUrl ?? null : imageUrl(asset.publicId, 320),
+    viewUrl: video ? asset.secureUrl : imageUrl(asset.publicId, 1280),
   }));
   return { assets, total: page.total, cursor: page.cursor };
 }

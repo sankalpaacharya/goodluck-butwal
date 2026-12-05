@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -76,40 +76,9 @@ function uploadedOn(iso: string) {
     : date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
-// Safari plays the adaptive stream natively, everyone else needs the library, so it is fetched
-// only once a video is actually opened.
-function Player({ stream, fallback, title }: { stream: string; fallback: string; title: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = stream;
-      return;
-    }
-
-    let cancelled = false;
-    let player: { destroy: () => void } | undefined;
-    void import("hls.js").then(({ default: Hls }) => {
-      if (cancelled) return;
-      if (!Hls.isSupported()) {
-        video.src = fallback;
-        return;
-      }
-      const instance = new Hls();
-      player = instance;
-      instance.loadSource(stream);
-      instance.attachMedia(video);
-    });
-
-    return () => {
-      cancelled = true;
-      player?.destroy();
-    };
-  }, [stream, fallback]);
-
-  return <video ref={ref} title={title} controls autoPlay playsInline className="w-full rounded-md bg-black" />;
+function Thumbnail({ asset, src, className }: { asset: LibraryAsset; src: string | null; className: string }) {
+  if (!src) return <video src={asset.secureUrl} preload="metadata" muted playsInline aria-label={asset.filename} className={className} />;
+  return <img src={src} alt={asset.reference?.altText ?? ""} loading="lazy" className={className} />;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -220,9 +189,9 @@ function ManageSheet({
         </SheetHeader>
 
         <div className="space-y-5 px-4 pb-6">
-          <img
+          <Thumbnail
+            asset={asset}
             src={video ? asset.thumbUrl : asset.viewUrl}
-            alt={asset.reference?.altText ?? ""}
             className="max-h-64 w-full rounded-md bg-secondary object-contain"
           />
 
@@ -344,10 +313,9 @@ function AssetCard({
   return (
     <Card className="flex flex-col gap-0 overflow-hidden py-0 shadow-none">
       <div className="relative">
-        <img
+        <Thumbnail
+          asset={asset}
           src={asset.thumbUrl}
-          alt={asset.reference?.altText ?? ""}
-          loading="lazy"
           className="aspect-4/3 w-full bg-secondary object-contain"
         />
         {video ? (
@@ -573,7 +541,7 @@ export function AssetGrid({
         >
           <DialogContent aria-describedby={undefined} className="sm:max-w-3xl">
             <DialogTitle className="truncate pr-8">{playing.filename}</DialogTitle>
-            <Player stream={playing.viewUrl} fallback={playing.secureUrl} title={playing.filename} />
+            <video src={playing.viewUrl} title={playing.filename} controls autoPlay playsInline className="w-full rounded-md bg-black" />
           </DialogContent>
         </Dialog>
       ) : null}

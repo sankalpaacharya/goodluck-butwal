@@ -30,14 +30,16 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
     }
     const url = new URL(request.url);
     const mode = url.searchParams.get("mode") ?? "original";
-    if (archived && mode === "poster") {
-      return Response.redirect(new URL(assetUrl(archived.poster, 320), url), 302);
+    if (type === "video" && mode === "poster") {
+      const poster = manifest?.poster ?? archived?.poster;
+      if (poster) return Response.redirect(new URL(assetUrl(poster, 320), url), 302);
+      if (!manifest?.stream) return new Response(null, { status: 404 });
+      const target = new URL(manifest.stream.poster);
+      target.searchParams.set("width", "320");
+      return Response.redirect(target, 302);
     }
-    if (manifest && type === "video" && (mode === "stream" || mode === "poster")) {
-      if (!manifest.stream) return new Response("This video is still processing.", { status: 503, headers: { "retry-after": "5" } });
-      const target = new URL(mode === "stream" ? manifest.stream.hls : manifest.stream.poster);
-      if (mode === "poster") target.searchParams.set("width", "320");
-      return Response.redirect(target.toString(), 302);
+    if (type === "video" && mode === "stream" && manifest?.stream) {
+      return Response.redirect(manifest.stream.hls, 302);
     }
     originalKey = asset.originalKey;
     mimeType = manifest?.mimeType ?? "video/mp4";

@@ -24,6 +24,7 @@ export const assetManifest = z.object({
   height: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
   createdAt: z.string(),
+  poster: z.string().regex(/^\/images\/(?:[\w-]+\/)*[\w-]+\.(?:webp|avif|png|jpe?g)$/i).optional(),
   stream: z.object({ id: z.string(), hls: z.string().url(), poster: z.string().url() }).nullable(),
 });
 export type AssetManifest = z.infer<typeof assetManifest>;
@@ -37,6 +38,7 @@ export type StoredAsset = {
   bytes: number;
   createdAt: string;
   secureUrl: string;
+  posterUrl?: string;
 };
 
 export function mediaBindings() {
@@ -64,18 +66,12 @@ export async function writeManifest(asset: AssetManifest) {
 export function imageUrl(id: string, width: ImageWidth = 960) {
   return `${deliveryUrl("image", id)}&width=${width}`;
 }
-export function videoStreamUrl(id: string) {
-  return deliveryUrl("video", id, "stream");
-}
-export function videoPosterUrl(id: string, width = 320) {
-  return `${deliveryUrl("video", id, "poster")}&width=${width}`;
-}
-
 function toAsset(asset: AssetManifest): StoredAsset {
   return {
     publicId: asset.publicId, resourceType: asset.resourceType, filename: asset.filename,
     format: asset.mimeType.split("/")[1] ?? "", width: asset.width, height: asset.height,
     bytes: asset.bytes, createdAt: asset.createdAt,
+    ...(asset.poster || asset.stream ? { posterUrl: deliveryUrl("video", asset.publicId, "poster") } : {}),
     secureUrl: deliveryUrl(asset.resourceType, asset.publicId),
   };
 }
