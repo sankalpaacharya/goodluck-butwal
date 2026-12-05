@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     if (request.headers.get("origin") !== new URL(request.url).origin) {
       return NextResponse.json({ ok: false, error: "This upload request was refused." }, { status: 403 });
     }
-    const parsed = uploadRequest.safeParse(await request.json());
+    const parsed = uploadRequest.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ ok: false, error: uploadRequestError(parsed.error) }, { status: 400 });
     const input = parsed.data;
     requirePermission(actor, "media", input.publicId ? "update" : "create");

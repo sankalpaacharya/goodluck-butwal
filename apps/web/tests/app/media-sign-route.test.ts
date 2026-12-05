@@ -20,6 +20,17 @@ beforeEach(() => {
   bucket.createMultipartUpload.mockResolvedValue({ uploadId: "multipart-id" });
 });
 
+test("malformed JSON is rejected before an upload is created", async () => {
+  const res = await POST(new Request("http://localhost/api/admin/media/sign", {
+    method: "POST",
+    headers: { origin: "http://localhost", "content-type": "application/json" },
+    body: "{",
+  }));
+  expect(res.status).toBe(400);
+  expect((await res.json()).ok).toBe(false);
+  expect(bucket.createMultipartUpload).not.toHaveBeenCalled();
+});
+
 test("a folder with capitals and spaces is refused as a folder problem, not a file problem", async () => {
   const res = await sign({ ...png, folder: "Success Stories" });
   expect(res.status).toBe(400);
