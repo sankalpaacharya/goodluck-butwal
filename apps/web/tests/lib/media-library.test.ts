@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { getTableColumns, is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "@goodluck/db/schema";
+import { deleteBlock } from "@/features/media/components/asset-utils";
 
 vi.mock("@/lib/database", () => ({ db: {} }));
 const { folderOf } = await import("@/features/media/queries");
@@ -30,4 +31,12 @@ test("folder names retain their existing catalog identity", () => {
   expect(folderOf("goodluck/team/jane")).toBe("team");
   expect(folderOf("goodluck/news/visa-changes")).toBe("news");
   expect(folderOf("loose-file")).toBe("general");
+});
+
+test.each([
+  ["1 article body", "1 content item"],
+  ["2 article bodies", "2 content items"],
+])("describes embedded media in %s", (usage, items) => {
+  const block = deleteBlock(`Still used inside ${usage}. Remove it there first.`, "image");
+  expect(block.message).toBe(`It appears inside ${items}. Take it out there first.`);
 });

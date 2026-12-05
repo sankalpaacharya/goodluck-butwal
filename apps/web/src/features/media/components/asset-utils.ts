@@ -49,7 +49,7 @@ export function deleteBlock(error: string, type: ResourceType): DeleteBlock {
     return {
       items: [],
       more: 0,
-      message: `It appears inside ${count} news ${count === 1 ? "article" : "articles"}. Take it out there first.`,
+      message: `It appears inside ${count} content ${count === 1 ? "item" : "items"}. Take it out there first.`,
     };
   }
 
