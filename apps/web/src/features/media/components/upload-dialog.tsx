@@ -27,7 +27,7 @@ export const ACCEPT: Record<ResourceType, string> = {
 
 type Ticket = { id: string; endpoint: string; partSize: number };
 type Sent = { ok: true } | { ok: false; error: string };
-type UploadReply = { ok: boolean; error?: string; data?: { stage: "ready"; publicId: string } };
+type UploadReply = { ok: boolean; error?: string; data?: { publicId: string } };
 
 async function videoDimensions(file: File) {
   const video = document.createElement("video");
@@ -75,7 +75,7 @@ export async function uploadAsset(
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(parts),
     });
     const result: UploadReply = await completed.json();
-    if (!result.ok || result.data?.stage !== "ready") {
+    if (!result.ok || !result.data?.publicId) {
       return { ok: false, error: result.error ?? "The upload did not finish. Retry the file." };
     }
     const recorded = await recordUpload({ publicId: result.data.publicId, resourceType: opts.resourceType, altText: opts.altText });

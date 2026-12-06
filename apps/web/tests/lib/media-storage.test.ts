@@ -100,7 +100,7 @@ test("upload sessions bind a fresh original to the actor and expire", async () =
 });
 
 const session = {
-  stage: "uploading", actorId: "actor-id", publicId: "goodluck/videos/film", resourceType: "video",
+  actorId: "actor-id", publicId: "goodluck/videos/film", resourceType: "video",
   originalKey: "originals/video/upload", filename: "film.mp4", mimeType: "video/mp4", size: 100,
   expires: Date.now() + 3600000, uploadId: "multipart-id",
 } satisfies Parameters<typeof finishUpload>[1];
@@ -125,9 +125,9 @@ test.each([false, true])("publishes an R2 MP4 (replacing: %s)", async (replace) 
     return replace && name === key ? { json: async () => previous } : null;
   });
   const result = await finishUpload(id, session, [{ partNumber: 1, etag: "etag" }]);
-  expect(result).toMatchObject({ stage: "ready", manifest: { originalKey: session.originalKey, mimeType: "video/mp4" } });
+  expect(result).toMatchObject({ originalKey: session.originalKey, mimeType: "video/mp4" });
   expect(bindings.bucket.put).toHaveBeenCalledWith(key, expect.any(String),
-    expect.objectContaining({ customMetadata: { asset: JSON.stringify(result.stage === "ready" && result.manifest) } }));
+    expect.objectContaining({ customMetadata: { asset: JSON.stringify(result) } }));
   if (replace) expect(bindings.bucket.delete).toHaveBeenCalledWith(previous.originalKey);
 });
 
@@ -147,10 +147,10 @@ test("concurrent completion rejects the second request", async () => {
 });
 
 test("retrying a ready upload returns the result without writing again", async () => {
-  const ready = { ...session, stage: "ready" as const, manifest: {
+  const ready = { ...session, manifest: {
     ...asset, version: 1 as const, resourceType: "image" as const,
   } };
-  expect(await finishUpload("a7dfd32b-8744-46f5-87db-a973536a2341", ready, [])).toBe(ready);
+  expect(await finishUpload("a7dfd32b-8744-46f5-87db-a973536a2341", ready, [])).toBe(ready.manifest);
   expect(bindings.bucket.put).not.toHaveBeenCalled();
 });
 
@@ -169,7 +169,7 @@ const storedImage = (format: string) => {
 
 test("a PNG saved with a .jpg name is recorded as the PNG it is", async () => {
   const result = await storedImage("image/png");
-  expect(result.stage === "ready" && result.manifest.mimeType).toBe("image/png");
+  expect(result.mimeType).toBe("image/png");
 });
 
 test("an unsupported image is refused even when its name says JPEG", async () => {

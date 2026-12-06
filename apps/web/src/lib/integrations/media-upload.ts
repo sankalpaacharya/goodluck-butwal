@@ -4,16 +4,13 @@ import { assetManifest, mediaBindings, readManifest, writeManifest } from "./med
 
 export const PART_SIZE = 8 * 1024 * 1024;
 const dimensions = z.object({ width: z.int().positive().max(65535), height: z.int().positive().max(65535) });
-const base = z.object({
+const sessionSchema = z.object({
+  manifest: assetManifest.optional(),
   dimensions: dimensions.optional(),
   actorId: z.string(), publicId: z.string(), resourceType: z.enum(["image", "video"]),
   originalKey: z.string().startsWith("originals/"), filename: z.string(), mimeType: z.string(),
   size: z.number().int().positive(), expires: z.number(), uploadId: z.string(),
 });
-const sessionSchema = z.discriminatedUnion("stage", [
-  base.extend({ stage: z.literal("uploading") }),
-  base.extend({ stage: z.literal("ready"), manifest: assetManifest }),
-]);
 type UploadSession = z.infer<typeof sessionSchema>;
 const sessionKey = (id: string) => `uploads/${id}.json`;
 
@@ -60,7 +57,7 @@ export async function beginUpload(input: z.infer<typeof uploadRequest>, actorId:
     httpMetadata: { contentType: input.mimeType },
   });
   await saveSession(id, {
-    stage: "uploading", actorId, publicId: input.publicId ?? `goodluck/${input.folder}/${id}`,
+    actorId, publicId: input.publicId ?? `goodluck/${input.folder}/${id}`,
     resourceType: input.resourceType, originalKey, filename: input.filename, mimeType: input.mimeType,
     dimensions: input.dimensions, size: input.size, expires: Date.now() + 60 * 60 * 1000, uploadId: multipart.uploadId,
   });
@@ -68,7 +65,7 @@ export async function beginUpload(input: z.infer<typeof uploadRequest>, actorId:
 }
 
 export async function uploadPart(session: UploadSession, part: number, body: ArrayBuffer) {
-  if (session.stage !== "uploading") throw new Error("This upload is already complete.");
+  if (session.manifest) throw new Error("This upload is already complete.");
   const count = Math.ceil(session.size / PART_SIZE);
   const expected = part === count ? session.size - (count - 1) * PART_SIZE : PART_SIZE;
   if (!Number.isInteger(part) || part < 1 || part > count || body.byteLength !== expected) {
@@ -80,7 +77,7 @@ export async function uploadPart(session: UploadSession, part: number, body: Arr
 export const uploadedParts = z.array(z.object({ partNumber: z.number().int().positive(), etag: z.string().min(1) })).max(10000);
 
 export async function finishUpload(id: string, session: UploadSession, parts: z.infer<typeof uploadedParts>) {
-  if (session.stage === "ready") return session;
+  if (session.manifest) return session.manifest;
   const { bucket } = mediaBindings();
   const lockKey = `uploads/${id}.lock`;
   const lock = await bucket.put(lockKey, "processing", { onlyIf: { etagDoesNotMatch: "*" } });
@@ -127,7 +124,7 @@ async function inspectOriginal(original: R2ObjectBody, session: UploadSession) {
 
 async function completeUpload(id: string, session: UploadSession, parts: z.infer<typeof uploadedParts>) {
   const { bucket } = mediaBindings();
-  if (session.stage === "ready") return session;
+  if (session.manifest) return session.manifest;
   const count = Math.ceil(session.size / PART_SIZE);
   if (parts.length !== count || parts.some((part, index) => part.partNumber !== index + 1)) {
     throw new Error("Some upload chunks are missing. Retry the file.");
@@ -148,7 +145,6 @@ async function completeUpload(id: string, session: UploadSession, parts: z.infer
     bytes: original.size, createdAt: new Date().toISOString(),
   });
   await publishManifest(manifest);
-  const ready: UploadSession = { ...session, stage: "ready", manifest };
-  await saveSession(id, ready);
-  return ready;
+  await saveSession(id, { ...session, manifest });
+  return manifest;
 }
