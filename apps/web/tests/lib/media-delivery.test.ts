@@ -44,13 +44,13 @@ test("unsupported widths are rejected before reading an original or transforming
   expect(bindings.transform).not.toHaveBeenCalled();
 });
 
-function requestVideo(name: string, query = "") {
-  return GET(new Request(`https://example.invalid/media/video/goodluck/videos/${name}${query}`, {
+function requestVideo(name: string) {
+  return GET(new Request(`https://example.invalid/media/video/goodluck/videos/${name}`, {
     headers: { Range: "bytes=1-2" },
   }), { params: Promise.resolve({ path: ["video", "goodluck", "videos", name] }) });
 }
 
-test.each(migratedVideos)("serves the original and poster for $publicId from its catalog", async (asset) => {
+test.each(migratedVideos)("serves the original for $publicId from its catalog", async (asset) => {
   const name = asset.filename.replace(/\.mp4$/, "");
   const bytes = await readFile(new URL(`../../public/videos/${asset.filename}`, import.meta.url));
   const key = `originals/video/${createHash("sha256").update(bytes).digest("hex")}`;
@@ -66,18 +66,12 @@ test.each(migratedVideos)("serves the original and poster for $publicId from its
   expect(response.headers.get("content-range")).toBe(`bytes 1-2/${bytes.length}`);
   expect(response.headers.get("content-type")).toBe("video/mp4");
   expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes.subarray(1, 3));
-
-  const poster = await requestVideo(name, "?mode=poster");
-  const expected = name.startsWith("goodluck-education") ? "hero/film-poster" : `services/${name}-poster`;
-  expect(poster.status).toBe(302);
-  expect(new URL(poster.headers.get("location")!).pathname).toBe(`/media/image/goodluck/${expected}`);
 });
 
 test.each(migratedVideos)("requires a catalog entry even for $filename", async ({ filename }) => {
   const name = filename.replace(/\.mp4$/, "");
   bindings.readManifest.mockResolvedValue(null);
   expect((await requestVideo(name)).status).toBe(404);
-  expect((await requestVideo(name, "?mode=poster")).status).toBe(404);
   expect(bindings.head).not.toHaveBeenCalled();
   expect(bindings.get).not.toHaveBeenCalled();
 });
@@ -93,28 +87,4 @@ test("a video manifest cannot serve an object outside originals/video", async ()
   bindings.readManifest.mockResolvedValue({ originalKey: "originals/image/private", mimeType: "video/mp4" });
   expect((await requestVideo("visa-guidance")).status).toBe(404);
   expect(bindings.head).not.toHaveBeenCalled();
-});
-
-test("a cataloged R2 video serves ranges to older stream URLs", async () => {
-  bindings.readManifest.mockResolvedValue({ originalKey: "originals/video/new", mimeType: "video/mp4", stream: null });
-  bindings.head.mockResolvedValue({ size: 5 });
-  bindings.get.mockResolvedValue({ size: 5, body: new Blob(["ab"]).stream() });
-  const response = await requestVideo("new", "?mode=stream");
-  expect(response.status).toBe(206);
-  expect(response.headers.get("content-type")).toBe("video/mp4");
-  expect(await response.text()).toBe("ab");
-});
-
-test("a cataloged video delivers its declared image poster without Stream", async () => {
-  bindings.readManifest.mockResolvedValue({
-    originalKey: "originals/video/new", mimeType: "video/mp4", stream: null, poster: "/images/hero/film-poster.webp",
-  });
-  const response = await requestVideo("new", "?mode=poster");
-  expect(response.status).toBe(302);
-  expect(new URL(response.headers.get("location")!).pathname).toBe("/media/image/goodluck/hero/film-poster");
-});
-
-test("a video with no poster reports a missing image", async () => {
-  bindings.readManifest.mockResolvedValue({ originalKey: "originals/video/new", mimeType: "video/mp4", stream: null });
-  expect((await requestVideo("new", "?mode=poster")).status).toBe(404);
 });

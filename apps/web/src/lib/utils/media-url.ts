@@ -15,9 +15,9 @@ export function assetId(path: string) {
   return `goodluck/${name}`;
 }
 
-export function deliveryUrl(type: "image" | "video", publicId: string, mode: "original" | "poster" = "original") {
+export function deliveryUrl(type: "image" | "video", publicId: string) {
   const path = publicId.split("/").map(encodeURIComponent).join("/");
-  return `/media/${type}/${path}?mode=${mode}`;
+  return `/media/${type}/${path}`;
 }
 
 export function mediaIdentity(path: string): string | null {
@@ -41,7 +41,7 @@ export function mediaIdentity(path: string): string | null {
 export function assetUrl(path: string, width = 960, quality: Quality = "eco", format: Format = "auto") {
   const id = mediaIdentity(path);
   if (!id) return path;
-  return `${deliveryUrl("image", id)}&width=${width}&quality=${quality}&format=${format}`;
+  return `${deliveryUrl("image", id)}?width=${width}&quality=${quality}&format=${format}`;
 }
 
 export function assetSrcSet(src: string, widths: readonly number[] = IMAGE_WIDTHS, quality: Quality = "eco", format: Format = "auto") {
@@ -50,7 +50,7 @@ export function assetSrcSet(src: string, widths: readonly number[] = IMAGE_WIDTH
 }
 
 export function mediaUrl(row: MediaRow, width = 640) {
-  if (row.cloudinaryPublicId) return `${deliveryUrl("image", row.cloudinaryPublicId)}&width=${width}`;
+  if (row.cloudinaryPublicId) return `${deliveryUrl("image", row.cloudinaryPublicId)}?width=${width}`;
   return row.staticPath ? assetUrl(row.staticPath, width) : "";
 }
 

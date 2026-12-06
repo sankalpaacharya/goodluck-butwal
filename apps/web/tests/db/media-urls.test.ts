@@ -11,9 +11,9 @@ test("mediaUrl preserves legacy and R2 identities through the local delivery rou
   const onCloudinary = { kind: "cloudinary" as const, staticPath: null, cloudinaryPublicId: "goodluck/team/olivia-graces" };
   const inPublic = { kind: "static" as const, staticPath: "/images/team/olivia-graces.webp", cloudinaryPublicId: null };
 
-  expect(mediaUrl(onCloudinary, 640)).toBe("/media/image/goodluck/team/olivia-graces?mode=original&width=640");
+  expect(mediaUrl(onCloudinary, 640)).toBe("/media/image/goodluck/team/olivia-graces?width=640");
   expect(mediaUrl({ ...onCloudinary, kind: "r2" }, 640)).toBe(mediaUrl(onCloudinary, 640));
-  expect(mediaUrl(inPublic, 640)).toBe("/media/image/goodluck/team/olivia-graces?mode=original&width=640&quality=eco&format=auto");
+  expect(mediaUrl(inPublic, 640)).toBe("/media/image/goodluck/team/olivia-graces?width=640&quality=eco&format=auto");
 });
 
 test("CMS queries return same-origin media delivery URLs", async () => {

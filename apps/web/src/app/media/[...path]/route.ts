@@ -1,6 +1,6 @@
 import { mediaBindings, readManifest } from "@/lib/integrations/media-storage";
 import { byteRange, imageFormat, responseBody } from "@/lib/integrations/media-response";
-import { assetUrl, WIDE_IMAGE_WIDTHS } from "@/lib/utils/media-url";
+import { WIDE_IMAGE_WIDTHS } from "@/lib/utils/media-url";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +16,6 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
     return new Response(null, { status: 404 });
   }
   const url = new URL(request.url);
-  const mode = url.searchParams.get("mode") ?? "original";
-  if (type === "video" && mode === "poster") {
-    if (asset.poster) return Response.redirect(new URL(assetUrl(asset.poster, 320), url), 302);
-    return new Response(null, { status: 404 });
-  }
   const { originalKey, mimeType } = asset;
   const width = Number(url.searchParams.get("width"));
   if (type === "image" && width && mimeType !== "image/svg+xml") {

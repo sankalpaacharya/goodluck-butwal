@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { R2Bucket } from "@cloudflare/workers-types";
 import { z } from "zod";
-import { deliveryUrl } from "@/lib/utils/media-url";
+import { assetUrl, deliveryUrl } from "@/lib/utils/media-url";
 
 export type ImageWidth = 320 | 640 | 960 | 1280 | 1920;
 export type ResourceType = "image" | "video";
@@ -62,14 +62,14 @@ export async function writeManifest(asset: AssetManifest) {
 }
 
 export function imageUrl(id: string, width: ImageWidth = 960) {
-  return `${deliveryUrl("image", id)}&width=${width}`;
+  return `${deliveryUrl("image", id)}?width=${width}`;
 }
 function toAsset(asset: AssetManifest): StoredAsset {
   return {
     publicId: asset.publicId, resourceType: asset.resourceType, filename: asset.filename,
     format: asset.mimeType.split("/")[1] ?? "", width: asset.width, height: asset.height,
     bytes: asset.bytes, createdAt: asset.createdAt,
-    ...(asset.poster ? { posterUrl: deliveryUrl("video", asset.publicId, "poster") } : {}),
+    ...(asset.poster ? { posterUrl: assetUrl(asset.poster, 320) } : {}),
     secureUrl: deliveryUrl(asset.resourceType, asset.publicId),
   };
 }

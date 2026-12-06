@@ -608,7 +608,7 @@ server. See `src/features/offices/components/office.tsx`.
 
 Each of these is in the code now.
 
-**Images are resized before delivery.** Every image URL is a `/media/image/<id>?mode=original&width=<w>`
+**Images are resized before delivery.** Every image URL is a `/media/image/<id>?width=<w>`
 request, with `quality` and `format` where a caller sets them. The `/media` route reads the
 original from R2 and resizes it with the Images binding, to the width this particular slot needs.
 It answers AVIF or WebP when the browser's `Accept` header allows, and only allowed widths are
@@ -858,7 +858,7 @@ Every image the CMS knows about has a row in `media_assets`. Content tables neve
 only an id pointing at that row. The row's `kind` column says where the file actually is:
 
 - `kind = "r2"`: uploaded through the admin. The row holds the asset's public id (for example
-  `goodluck/general/<uuid>`), and the URL is `/media/image/<id>?mode=original&width=<width>`.
+  `goodluck/general/<uuid>`), and the URL is `/media/image/<id>?width=<width>`.
   The public id sits in the column named `cloudinary_public_id` (`cloudinaryPublicId` in code).
   The name is a leftover from the old stack. It now holds the R2 asset id.
 - `kind = "cloudinary"`: still allowed by the enum, but nothing writes it any more. A row with a
@@ -882,7 +882,7 @@ writes the `media_assets` row. Code: `src/lib/integrations/media-upload.ts`,
 **Delivery** is `src/app/media/[...path]/route.ts`. For video, the route reads the
 `catalog/video/` manifest and serves the MP4 original, including byte ranges for seeking.
 The admin preview, public popup and inline loop use this same URL. A manifest can also name a
-local poster image. The route resizes images with the Images binding.
+local poster image. The admin loads that image directly from the image route.
 
 **The media library** at `admin/images` and `admin/videos` lists everything, filters by folder, type and kind, and
 flags images with no alt text. Deleting is blocked while an asset is in use, and the refusal names

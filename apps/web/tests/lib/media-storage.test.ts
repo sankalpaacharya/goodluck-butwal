@@ -44,6 +44,14 @@ test("library search reads catalog metadata and preserves chronological paginati
   expect(second.cursor).toBeNull();
 });
 
+test("the library displays a cataloged video poster from its image URL", async () => {
+  const video = { ...asset, resourceType: "video", stream: null, poster: "/images/hero/film-poster.webp" };
+  bindings.bucket.get.mockResolvedValue({ json: async () => video });
+  bindings.bucket.head.mockResolvedValue({ size: video.bytes });
+  expect((await getAsset("video", video.publicId))?.posterUrl)
+    .toBe("/media/image/goodluck/hero/film-poster?width=320&quality=eco&format=auto");
+});
+
 test("deleting a video removes its R2 original and catalog entry", async () => {
   const video = { ...asset, resourceType: "video", originalKey: "originals/video/fixture" };
   bindings.bucket.get.mockResolvedValue({ json: async () => video });

@@ -10,13 +10,13 @@ test("static paths retain their migrated catalog identities", () => {
 test("image delivery preserves width, format and quality requests", () => {
   const url = new URL(assetUrl("/images/hero/sky.webp", 640, "good", "avif"), "https://example.invalid");
   expect(url.pathname).toBe("/media/image/goodluck/hero/sky");
-  expect(Object.fromEntries(url.searchParams)).toEqual({ mode: "original", width: "640", quality: "good", format: "avif" });
+  expect(Object.fromEntries(url.searchParams)).toEqual({ width: "640", quality: "good", format: "avif" });
 });
 
 test("legacy and new media rows resolve through the same R2 delivery route", () => {
   for (const kind of ["cloudinary", "r2"] as const) {
     expect(mediaUrl({ kind, staticPath: null, cloudinaryPublicId: "goodluck/team/olivia" }, 640))
-      .toBe("/media/image/goodluck/team/olivia?mode=original&width=640");
+      .toBe("/media/image/goodluck/team/olivia?width=640");
   }
 });
 
@@ -43,7 +43,7 @@ test("unrelated external URLs and inline images are unchanged", () => {
 });
 
 test("public video playback uses the original archive", () => {
-  expect(videoUrl("/videos/visa.mp4")).toBe("/media/video/goodluck/videos/visa?mode=original");
+  expect(videoUrl("/videos/visa.mp4")).toBe("/media/video/goodluck/videos/visa");
 });
 
 test("public video playback requires a catalog identity", () => {
