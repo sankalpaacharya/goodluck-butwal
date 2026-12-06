@@ -24,14 +24,20 @@ try {
   const pending = [];
   for (const manifest of manifests) {
     const key = `catalog/video/${encodeURIComponent(manifest.publicId)}.json`;
+    const archivedBody = JSON.stringify(manifest);
+    delete manifest.stream;
     const body = JSON.stringify(manifest);
     const object = await bucket.get(manifest.originalKey);
     if (!object || object.size !== manifest.bytes) throw new Error(`Original missing or wrong size for ${key}`);
     const sha = createHash("sha256").update(Buffer.from(await object.arrayBuffer())).digest("hex");
     if (manifest.originalKey !== `originals/video/${sha}`) throw new Error(`Original checksum mismatch for ${key}`);
     const existing = await bucket.get(key);
-    if (!existing) pending.push({ key, body });
-    else if (existing.httpMetadata.contentType !== "application/json" || existing.customMetadata.asset !== body || await existing.text() !== body) {
+    if (!existing) {
+      pending.push({ key, body });
+      continue;
+    }
+    const stored = await existing.text();
+    if (existing.httpMetadata.contentType !== "application/json" || existing.customMetadata.asset !== stored || (stored !== body && stored !== archivedBody)) {
       throw new Error(`Existing catalog differs at ${key}`);
     }
   }

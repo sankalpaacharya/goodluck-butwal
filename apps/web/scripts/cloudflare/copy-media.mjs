@@ -49,7 +49,12 @@ try {
   function manifestValue(asset) {
     return { version: 1, publicId: asset.publicId, resourceType: asset.resourceType, originalKey: originalKey(asset),
       filename: asset.filename, mimeType: asset.mimeType, width: asset.width, height: asset.height, bytes: asset.bytes,
-      createdAt: asset.createdAt, stream: null };
+      createdAt: asset.createdAt };
+  }
+  function readCatalog(text) {
+    const prior = JSON.parse(text);
+    if (prior.stream === null) delete prior.stream;
+    return prior;
   }
   async function publish(asset, expectedEtag) {
     const value = manifestValue(asset);
@@ -58,12 +63,12 @@ try {
     if (expectedEtag && existing?.etag !== expectedEtag) throw new Error("Catalog changed during copy");
     if (existing) {
       const priorText = await existing.text();
-      const prior = JSON.parse(priorText);
+      const prior = readCatalog(priorText);
       const verifiedSharedCopy = asset.destinationOriginalKey
         && prior.originalKey === legacyOriginalKey(asset)
         && JSON.stringify({ ...prior, originalKey: value.originalKey }) === encoded;
       if (prior.publicId !== value.publicId || (prior.originalKey !== value.originalKey && !verifiedSharedCopy)) throw new Error("Catalog conflict");
-      if (priorText === encoded && existing.customMetadata.asset === encoded) { report.catalogsVerified++; return; }
+      if (JSON.stringify(prior) === encoded && existing.customMetadata.asset === priorText) { report.catalogsVerified++; return; }
     }
     const written = await bucket.put(catalogKey(asset), encoded, {
       httpMetadata: { contentType: "application/json" }, customMetadata: { asset: encoded },
@@ -88,7 +93,7 @@ try {
       const catalog = await bucket.get(catalogKey(asset));
       if (!catalog) throw new Error("Shared original catalog is missing");
       const text = await catalog.text();
-      const prior = JSON.parse(text);
+      const prior = readCatalog(text);
       const expected = JSON.stringify(manifestValue(asset));
       if (catalog.customMetadata.asset !== text
         || JSON.stringify({ ...prior, originalKey: originalKey(asset) }) !== expected
