@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { R2Bucket, StreamBinding } from "@cloudflare/workers-types";
+import type { R2Bucket } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { deliveryUrl } from "@/lib/utils/media-url";
 
@@ -9,7 +9,6 @@ export type ResourceType = "image" | "video";
 declare global {
   interface CloudflareEnv {
     MEDIA: R2Bucket;
-    STREAM: StreamBinding;
   }
 }
 
@@ -25,7 +24,6 @@ export const assetManifest = z.object({
   bytes: z.number().int().nonnegative(),
   createdAt: z.string(),
   poster: z.string().regex(/^\/images\/(?:[\w-]+\/)*[\w-]+\.(?:webp|avif|png|jpe?g)$/i).optional(),
-  stream: z.object({ id: z.string(), hls: z.string().url(), poster: z.string().url() }).nullable(),
 });
 export type AssetManifest = z.infer<typeof assetManifest>;
 export type StoredAsset = {
@@ -42,9 +40,9 @@ export type StoredAsset = {
 };
 
 export function mediaBindings() {
-  const { MEDIA, STREAM, IMAGES } = getCloudflareContext().env;
+  const { MEDIA, IMAGES } = getCloudflareContext().env;
   if (!IMAGES) throw new Error("Image processing is not configured.");
-  return { bucket: MEDIA, stream: STREAM, images: IMAGES };
+  return { bucket: MEDIA, images: IMAGES };
 }
 
 export function manifestKey(type: ResourceType, id: string) {
@@ -71,7 +69,7 @@ function toAsset(asset: AssetManifest): StoredAsset {
     publicId: asset.publicId, resourceType: asset.resourceType, filename: asset.filename,
     format: asset.mimeType.split("/")[1] ?? "", width: asset.width, height: asset.height,
     bytes: asset.bytes, createdAt: asset.createdAt,
-    ...(asset.poster || asset.stream ? { posterUrl: deliveryUrl("video", asset.publicId, "poster") } : {}),
+    ...(asset.poster ? { posterUrl: deliveryUrl("video", asset.publicId, "poster") } : {}),
     secureUrl: deliveryUrl(asset.resourceType, asset.publicId),
   };
 }
@@ -107,8 +105,7 @@ export async function searchAssets(opts: { resourceType: ResourceType; q?: strin
 export async function destroyAsset(type: ResourceType, id: string) {
   const asset = await readManifest(type, id);
   if (!asset) return true;
-  const { bucket, stream } = mediaBindings();
-  if (asset.stream) await stream.video(asset.stream.id).delete();
+  const { bucket } = mediaBindings();
   await bucket.delete([asset.originalKey, manifestKey(type, id)]);
   return true;
 }

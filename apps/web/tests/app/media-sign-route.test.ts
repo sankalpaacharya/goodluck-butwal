@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 const bucket = vi.hoisted(() => ({ createMultipartUpload: vi.fn(), put: vi.fn() }));
-vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ env: { MEDIA: bucket, STREAM: {}, IMAGES: {} } }) }));
+vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ env: { MEDIA: bucket, IMAGES: {} } }) }));
 vi.mock("@/lib/auth/session", () => ({
   requireActor: async () => ({ id: "actor-id", role: "admin", officeId: null, isActive: true }),
 }));

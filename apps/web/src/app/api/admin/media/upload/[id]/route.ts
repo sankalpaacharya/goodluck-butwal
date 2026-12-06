@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireActor } from "@/lib/auth/session";
 import { assetByPublicId } from "@/features/media/queries";
 import { requireOwnership, requirePermission } from "@/lib/auth/rbac";
-import { finishUpload, PART_SIZE, pollUpload, readUpload, uploadedParts, uploadPart } from "@/lib/integrations/media-upload";
+import { finishUpload, PART_SIZE, readUpload, uploadedParts, uploadPart } from "@/lib/integrations/media-upload";
 
 type Context = { params: Promise<{ id: string }> };
 export const dynamic = "force-dynamic";
@@ -50,11 +50,6 @@ export async function POST(request: Request, context: Context) {
 export async function GET(_request: Request, context: Context) {
   const found = await sessionFor(context);
   if (!found) return NextResponse.json({ ok: false, error: "This upload expired. Retry the file." }, { status: 404 });
-  try {
-    const session = await pollUpload(found.id, found.session);
-    return NextResponse.json({ ok: true, data: { stage: session.stage, publicId: session.publicId } });
-  } catch (error) {
-    console.error("media upload failed", { step: "poll", reason: (error as Error).message });
-    return NextResponse.json({ ok: false, error: "The video could not be processed. Check its format and try again." }, { status: 400 });
-  }
+  const { stage, publicId } = found.session;
+  return NextResponse.json({ ok: true, data: { stage, publicId } });
 }

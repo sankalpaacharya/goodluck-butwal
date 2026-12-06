@@ -7,7 +7,7 @@ import { originalKey, prepareMediaKeys } from "../../scripts/cloudflare/media-co
 
 const scope = vi.hoisted(() => ({ bucket: undefined }));
 vi.mock("@opennextjs/cloudflare", () => ({
-  getCloudflareContext: () => ({ env: { MEDIA: scope.bucket, STREAM: {}, IMAGES: {} } }),
+  getCloudflareContext: () => ({ env: { MEDIA: scope.bucket, IMAGES: {} } }),
 }));
 const { assetManifest, destroyAsset, getAsset, manifestKey, writeManifest } = await import("@/lib/integrations/media-storage");
 
@@ -81,7 +81,7 @@ test("real destroyAsset deletes one image while the other original and catalogue
   const [first, second] = prepareMediaKeys([asset("fixture/delete-first"), asset("fixture/keep-second")]);
   for (const item of [first, second]) {
     await scope.bucket.put(originalKey(item), sharedBytes);
-    await writeManifest(assetManifest.parse({ ...item, version: 1, originalKey: originalKey(item), stream: null }));
+    await writeManifest(assetManifest.parse({ ...item, version: 1, originalKey: originalKey(item) }));
   }
   const catalogBefore = await (await scope.bucket.get(manifestKey("image", second.publicId))).text();
   expect(await destroyAsset("image", first.publicId)).toBe(true);

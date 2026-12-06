@@ -67,10 +67,6 @@
       ]
     }
   ],
-  "stream": {
-    "binding": "STREAM",
-    "remote": false
-  },
   "images": {
     "binding": "IMAGES",
     "remote": false

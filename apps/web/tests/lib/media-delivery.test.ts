@@ -13,7 +13,6 @@ vi.mock("@/lib/integrations/media-storage", () => ({
   }),
   readManifest: bindings.readManifest,
 }));
-vi.mock("@/lib/integrations/media-upload", () => ({ readUpload: async () => null }));
 const { GET } = await import("@/app/media/[...path]/route");
 
 beforeEach(() => {
@@ -97,12 +96,12 @@ test("a video manifest cannot serve an object outside originals/video", async ()
 });
 
 test("a cataloged R2 video serves ranges to older stream URLs", async () => {
-  bindings.readManifest.mockResolvedValue({ originalKey: "originals/video/new", mimeType: "video/webm", stream: null });
+  bindings.readManifest.mockResolvedValue({ originalKey: "originals/video/new", mimeType: "video/mp4", stream: null });
   bindings.head.mockResolvedValue({ size: 5 });
   bindings.get.mockResolvedValue({ size: 5, body: new Blob(["ab"]).stream() });
   const response = await requestVideo("new", "?mode=stream");
   expect(response.status).toBe(206);
-  expect(response.headers.get("content-type")).toBe("video/webm");
+  expect(response.headers.get("content-type")).toBe("video/mp4");
   expect(await response.text()).toBe("ab");
 });
 

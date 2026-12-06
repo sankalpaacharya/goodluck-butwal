@@ -12,7 +12,6 @@ const base = z.object({
 });
 const sessionSchema = z.discriminatedUnion("stage", [
   base.extend({ stage: z.literal("uploading") }),
-  base.extend({ stage: z.literal("processing"), streamId: z.string() }),
   base.extend({ stage: z.literal("ready"), manifest: assetManifest }),
 ]);
 type UploadSession = z.infer<typeof sessionSchema>;
@@ -26,13 +25,13 @@ export const uploadRequest = z.object({
   folder: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).default("general"),
   publicId: z.string().min(1).max(300).optional(),
   filename: z.string().min(1).max(200),
-  mimeType: z.enum([...imageType.options, "video/mp4", "video/webm"]),
+  mimeType: z.enum([...imageType.options, "video/mp4"]),
   size: z.number().int().positive().max(30 * 1000 * 1000 * 1000),
 }).refine((input) => input.mimeType.startsWith(`${input.resourceType}/`), { error: "File format does not match the upload", path: ["mimeType"] });
 
 const FIELD_ERRORS: Record<string, string> = {
   folder: "That folder name is not allowed. Use lower case letters, numbers and hyphens.",
-  mimeType: "Choose a JPEG, PNG, WebP or AVIF image, or an MP4 or WebM video.",
+  mimeType: "Choose a JPEG, PNG, WebP or AVIF image, or an MP4 video.",
   size: "This file is empty or over the 30 GB limit.",
 };
 
@@ -111,12 +110,17 @@ async function inspectOriginal(original: R2ObjectBody, session: UploadSession) {
     if (!format.success || !("width" in info)) throw new Error("This image format is not supported.");
     return { mimeType: format.data, width: info.width, height: info.height };
   }
-  const header = new Uint8Array(await original.arrayBuffer());
-  const text = new TextDecoder().decode(header);
-  const size = session.dimensions ?? { width: 0, height: 0 };
-  if (String.fromCharCode(...header.subarray(4, 8)) === "ftyp") return { mimeType: "video/mp4", ...size };
-  if (header.length >= 4 && new DataView(header.buffer).getUint32(0) === 0x1a45dfa3 && text.includes("webm")) {
-    return { mimeType: "video/webm", ...size };
+  const header = await original.arrayBuffer();
+  const box = new DataView(header);
+  const text = new TextDecoder("latin1").decode(header);
+  if (text.slice(4, 8) === "ftyp" && box.getUint32(0) >= 16) {
+    const end = Math.min(box.getUint32(0), header.byteLength);
+    for (let offset = 8; offset + 4 <= end; offset += 4) {
+      if (offset === 12) continue; // Minor version sits between the major and compatible brands.
+      if (/^(?:isom|iso[2-9]|mp4[12]|avc1|M4V |MSNV|dash)$/.test(text.slice(offset, offset + 4))) {
+        return { mimeType: "video/mp4", ...(session.dimensions ?? { width: 0, height: 0 }) };
+      }
+    }
   }
   throw new Error("This video format is not supported.");
 }
@@ -125,14 +129,14 @@ async function completeUpload(id: string, session: UploadSession, parts: z.infer
   const { bucket } = mediaBindings();
   if (session.stage === "ready") return session;
   const count = Math.ceil(session.size / PART_SIZE);
-  if (session.stage === "uploading" && (parts.length !== count || parts.some((part, index) => part.partNumber !== index + 1))) {
+  if (parts.length !== count || parts.some((part, index) => part.partNumber !== index + 1)) {
     throw new Error("Some upload chunks are missing. Retry the file.");
   }
   if (!session.originalKey.startsWith(`originals/${session.resourceType}/`)) throw new Error("Invalid original key.");
   const video = session.resourceType === "video";
   const options = video ? { range: { offset: 0, length: 4096 } } : undefined;
   let original = await bucket.get(session.originalKey, options);
-  if (!original && session.stage === "uploading") {
+  if (!original) {
     await bucket.resumeMultipartUpload(session.originalKey, session.uploadId).complete(parts);
     original = await bucket.get(session.originalKey, options);
   }
@@ -141,15 +145,10 @@ async function completeUpload(id: string, session: UploadSession, parts: z.infer
   const manifest = assetManifest.parse({
     version: 1, publicId: session.publicId, resourceType: session.resourceType,
     originalKey: session.originalKey, filename: session.filename, ...metadata,
-    bytes: original.size, createdAt: new Date().toISOString(), stream: null,
+    bytes: original.size, createdAt: new Date().toISOString(),
   });
   await publishManifest(manifest);
   const ready: UploadSession = { ...session, stage: "ready", manifest };
   await saveSession(id, ready);
   return ready;
-}
-
-export async function pollUpload(id: string, session: UploadSession) {
-  if (session.stage !== "processing") return session;
-  return finishUpload(id, session, []);
 }

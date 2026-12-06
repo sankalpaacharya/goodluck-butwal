@@ -1,6 +1,5 @@
 import { mediaBindings, readManifest } from "@/lib/integrations/media-storage";
 import { byteRange, imageFormat, responseBody } from "@/lib/integrations/media-response";
-import { readUpload } from "@/lib/integrations/media-upload";
 import { assetUrl, WIDE_IMAGE_WIDTHS } from "@/lib/utils/media-url";
 
 export const dynamic = "force-dynamic";
@@ -9,50 +8,34 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
   const { path } = await context.params;
   const [type, ...parts] = path;
   const { bucket, images } = mediaBindings();
-  let originalKey: string;
-  let mimeType: string;
-  if (type === "source" && parts.length === 1) {
-    const session = await readUpload(parts[0]);
-    if (!session) return new Response(null, { status: 404 });
-    originalKey = session.originalKey;
-    mimeType = session.mimeType;
-  } else {
-    if ((type !== "image" && type !== "video") || parts.length === 0 || parts.some((part) => !part || part === "." || part === "..")) {
-      return new Response(null, { status: 404 });
-    }
-    const asset = await readManifest(type, parts.join("/"));
-    if (!asset || (type === "video" && !asset.originalKey.startsWith("originals/video/"))) {
-      return new Response(null, { status: 404 });
-    }
-    const url = new URL(request.url);
-    const mode = url.searchParams.get("mode") ?? "original";
-    if (type === "video" && mode === "poster") {
-      if (asset.poster) return Response.redirect(new URL(assetUrl(asset.poster, 320), url), 302);
-      if (!asset.stream) return new Response(null, { status: 404 });
-      const target = new URL(asset.stream.poster);
-      target.searchParams.set("width", "320");
-      return Response.redirect(target, 302);
-    }
-    if (type === "video" && mode === "stream" && asset.stream) {
-      return Response.redirect(asset.stream.hls, 302);
-    }
-    originalKey = asset.originalKey;
-    mimeType = asset.mimeType;
-    const width = Number(url.searchParams.get("width"));
-    if (type === "image" && width && mimeType !== "image/svg+xml") {
-      if (![40, 48, 64, 80, 96, 112, 120, 160, 240, 840, ...WIDE_IMAGE_WIDTHS].some((allowed) => allowed === width)) return new Response(null, { status: 400 });
-      const original = await bucket.get(originalKey);
-      if (!original) return new Response(null, { status: 404 });
-      const accept = request.headers.get("accept") ?? "";
-      const format = imageFormat(accept, url.searchParams.get("format"), mimeType);
-      const quality = url.searchParams.get("quality") === "good" ? 85 : url.searchParams.get("quality") === "auto" ? 75 : 60;
-      const result = await images.input(original.body).transform({ width, fit: "scale-down" }).output({ format, quality });
-      const response = result.response();
-      response.headers.set("cache-control", "public, max-age=3600, must-revalidate");
-      response.headers.set("vary", "Accept");
-      response.headers.set("x-content-type-options", "nosniff");
-      return response;
-    }
+  if ((type !== "image" && type !== "video") || parts.length === 0 || parts.some((part) => !part || part === "." || part === "..")) {
+    return new Response(null, { status: 404 });
+  }
+  const asset = await readManifest(type, parts.join("/"));
+  if (!asset || (type === "video" && !asset.originalKey.startsWith("originals/video/"))) {
+    return new Response(null, { status: 404 });
+  }
+  const url = new URL(request.url);
+  const mode = url.searchParams.get("mode") ?? "original";
+  if (type === "video" && mode === "poster") {
+    if (asset.poster) return Response.redirect(new URL(assetUrl(asset.poster, 320), url), 302);
+    return new Response(null, { status: 404 });
+  }
+  const { originalKey, mimeType } = asset;
+  const width = Number(url.searchParams.get("width"));
+  if (type === "image" && width && mimeType !== "image/svg+xml") {
+    if (![40, 48, 64, 80, 96, 112, 120, 160, 240, 840, ...WIDE_IMAGE_WIDTHS].some((allowed) => allowed === width)) return new Response(null, { status: 400 });
+    const original = await bucket.get(originalKey);
+    if (!original) return new Response(null, { status: 404 });
+    const accept = request.headers.get("accept") ?? "";
+    const format = imageFormat(accept, url.searchParams.get("format"), mimeType);
+    const quality = url.searchParams.get("quality") === "good" ? 85 : url.searchParams.get("quality") === "auto" ? 75 : 60;
+    const result = await images.input(original.body).transform({ width, fit: "scale-down" }).output({ format, quality });
+    const response = result.response();
+    response.headers.set("cache-control", "public, max-age=3600, must-revalidate");
+    response.headers.set("vary", "Accept");
+    response.headers.set("x-content-type-options", "nosniff");
+    return response;
   }
   let range: { offset: number; length: number } | undefined;
   const rangeHeader = request.headers.get("range");
@@ -70,7 +53,7 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
   if (!object) return new Response(null, { status: 404 });
   const headers = new Headers({
     "content-type": mimeType, "etag": object.httpEtag, "accept-ranges": "bytes",
-    "cache-control": type === "source" ? "private, no-store" : "public, max-age=3600, must-revalidate",
+    "cache-control": "public, max-age=3600, must-revalidate",
     "x-content-type-options": "nosniff",
   });
   if (request.headers.get("if-none-match") === object.httpEtag && !request.headers.has("range")) return new Response(null, { status: 304, headers });

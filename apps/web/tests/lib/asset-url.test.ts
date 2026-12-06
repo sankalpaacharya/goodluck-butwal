@@ -45,3 +45,7 @@ test("unrelated external URLs and inline images are unchanged", () => {
 test("public video playback uses the original archive", () => {
   expect(videoUrl("/videos/visa.mp4")).toBe("/media/video/goodluck/videos/visa?mode=original");
 });
+
+test("public video playback requires a catalog identity", () => {
+  expect(videoUrl("https://example.invalid/film.mp4")).toBeUndefined();
+});

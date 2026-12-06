@@ -22,12 +22,12 @@ import { fileSize, plainError, type ResourceType } from "@/features/media/compon
 
 export const ACCEPT: Record<ResourceType, string> = {
   image: "image/jpeg,image/png,image/webp,image/avif",
-  video: "video/mp4,video/webm",
+  video: "video/mp4",
 };
 
 type Ticket = { id: string; endpoint: string; partSize: number };
 type Sent = { ok: true } | { ok: false; error: string };
-type UploadReply = { ok: boolean; error?: string; data?: { stage: "uploading" | "processing" | "ready"; publicId: string } };
+type UploadReply = { ok: boolean; error?: string; data?: { stage: "ready"; publicId: string } };
 
 async function videoDimensions(file: File) {
   const video = document.createElement("video");

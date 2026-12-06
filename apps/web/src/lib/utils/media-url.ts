@@ -15,7 +15,7 @@ export function assetId(path: string) {
   return `goodluck/${name}`;
 }
 
-export function deliveryUrl(type: "image" | "video", publicId: string, mode = "original") {
+export function deliveryUrl(type: "image" | "video", publicId: string, mode: "original" | "poster" = "original") {
   const path = publicId.split("/").map(encodeURIComponent).join("/");
   return `/media/${type}/${path}?mode=${mode}`;
 }
@@ -56,5 +56,5 @@ export function mediaUrl(row: MediaRow, width = 640) {
 
 export function videoUrl(path: string) {
   const id = mediaIdentity(path);
-  return id ? deliveryUrl("video", id) : path;
+  return id ? deliveryUrl("video", id) : undefined;
 }

@@ -36,10 +36,10 @@ const csp = [
   "form-action 'self'",
   `script-src ${scriptSrc.join(" ")}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.cloudflarestream.com https://www.googletagmanager.com https://www.google-analytics.com",
-  "media-src 'self' blob: https://*.cloudflarestream.com",
+  "img-src 'self' data: blob: https://www.googletagmanager.com https://www.google-analytics.com",
+  "media-src 'self' blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.cloudflarestream.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com",
+  "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
   "worker-src 'self' blob:",
   "upgrade-insecure-requests",
@@ -57,6 +57,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: "/videos/:name.mp4", destination: "/media/video/goodluck/videos/:name", permanent: true },
       { source: "/about/company-profile", destination: "/company-profile", permanent: true },
       { source: "/study-abroad", destination: "/destinations", permanent: true },
       { source: "/study-abroad/:slug", destination: "/destinations/:slug", permanent: true },
