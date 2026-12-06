@@ -40,8 +40,8 @@ lead to the right office. Staff manage it all from a built-in admin panel at `/a
 - **Admin panel** at `/admin`. Staff sign in with email and password. Roles scope what each
   person can see and edit: an admin manages users, a member does everything else, and a member
   with an office only sees that office.
-- **Media.** Originals live in private Cloudflare R2. Images use Cloudflare Images transformations;
-  videos use Cloudflare Stream for adaptive playback.
+- **Media.** Originals live in private Cloudflare R2. Cloudflare Images resizes photos.
+  The video player reads the original MP4 from R2.
 
 ---
 
@@ -55,7 +55,7 @@ lead to the right office. Staff manage it all from a built-in admin panel at `/a
 | Database        | ![Cloudflare D1](https://img.shields.io/badge/Cloudflare-D1-F6821F?logo=cloudflare&logoColor=white)                                                               |
 | ORM             | ![Drizzle](https://img.shields.io/badge/Drizzle-ORM-C5F74F?logo=drizzle&logoColor=white)                                                                 |
 | Auth            | ![Better Auth](https://img.shields.io/badge/Better_Auth-email_%2B_password-000000)                                                                       |
-| Media           | Cloudflare R2, Images and Stream                                           |
+| Media           | Cloudflare R2 and Images                                                  |
 | Email           | ![Resend](https://img.shields.io/badge/Resend-transactional-000000?logo=resend&logoColor=white)                                                          |
 | Bot protection  | ![Cloudflare](https://img.shields.io/badge/Cloudflare-Turnstile-F6821F?logo=cloudflare&logoColor=white)                                                  |
 | Backups         | ![Cloudflare R2](https://img.shields.io/badge/Cloudflare-R2-F6821F?logo=cloudflare&logoColor=white) <br />*Not working right now*                         |
@@ -123,8 +123,7 @@ All of these run from the repository root.
 
 Cloudflare Workers deployment uses OpenNext and Wrangler. Follow [the deployment guide](docs/cloudflare.md)
 for private runtime secrets, data verification and deployment. Public pages and the CAPTCHA check
-are live on Cloudflare Workers. The migration is not complete: six videos stay unavailable until
-Cloudflare Stream accepts uploads. The previous Vercel deployment and source services are preserved
+are live on Cloudflare Workers. The previous Vercel deployment and source services are preserved
 for rollback. `apps/web/vercel.json` turns off Vercel git deployments from `main`, so pushes do not
 rebuild that preserved project. Do not use a push as a production release.
 

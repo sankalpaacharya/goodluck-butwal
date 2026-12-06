@@ -75,9 +75,7 @@ Cloudflare services sit alongside the application, plus Resend for email:
 ```text
                       ┌── R2 (MEDIA) → original uploaded files and the media catalog
                       │
-                      ├── Images (IMAGES) → resizing and re-encoding on request
-                      │
-Website/Application ──┼── Stream (STREAM) → video processing and playback
+Website/Application ──┼── Images (IMAGES) → resizing and re-encoding on request
                       │
                       ├── D1 (DB) → the application database
                       │
@@ -87,7 +85,7 @@ Website/Application ──┼── Stream (STREAM) → video processing and pla
 **R2** stores the originals of images and videos that staff upload, through the `MEDIA` bucket
 binding (bucket `goodluck-media`). A catalog manifest per asset sits beside each original.
 **Images** resizes and re-encodes an image per request, so uploading a 4 MB photo does not mean
-visitors download 4 MB. **Stream** processes uploaded video and serves it as HLS.
+visitors download 4 MB. The video player reads the original MP4 from R2.
 Every media URL points at the site's own `/media/...` route, which reads these bindings.
 Code: `src/lib/integrations/media-storage.ts`, `media-upload.ts`, `media-response.ts`,
 `src/lib/utils/media-url.ts`, `src/app/media/[...path]/route.ts`.
@@ -133,7 +131,7 @@ Inside `apps/web/`:
 
 ```text
 apps/web/
-├── public/          static files served as-is (images, video, fonts, icons)
+├── public/          static files served as-is (images, fonts, icons)
 ├── src/app/         every URL the site answers
 ├── src/assets/      files imported by code rather than served directly (the Inter Display fonts)
 ├── src/components/  UI shared across features
@@ -214,7 +212,7 @@ Code used across features.
 | `lib/security/` | bot check, rate limiting, HTML sanitising, audit log |
 | `lib/seo/` | page metadata, structured data, redirects |
 | `lib/utils/` | dates, slugs, CSV, media URLs, request helpers |
-| `lib/integrations/` | R2, Images and Stream media handling, analytics |
+| `lib/integrations/` | R2 media storage, image transformations, analytics |
 | `lib/validators/` | validation pieces shared by several features |
 
 ### `packages/db/` and `src/db/`
@@ -235,7 +233,7 @@ Values with no database row behind them, shared by many files: the company name 
 ### `docs/` (repo root)
 
 Setup and owner notes: local and production setup, Turnstile, Resend, Google, daily admin use,
-domain, first login, recovery. `docs/cloudflare.md` covers Workers, D1, R2, Images, Stream, secrets
+domain, first login, recovery. `docs/cloudflare.md` covers Workers, D1, R2, Images, secrets
 and deploy. Written for a non-technical owner, so trust the code over these files when they
 disagree.
 
@@ -847,11 +845,11 @@ through `src/app/api/admin/export/[entity]/route.ts`.
 ```text
 Staff upload an image or video in the admin
         ↓
-Original in R2, catalog manifest beside it (video also goes to Stream)
+Original and catalog manifest in R2
         ↓
 media_assets row
         ↓
-/media/... route (R2 + Images + Stream) or /public (files that ship with the code)
+/media/... route serves the R2 original or resizes an image
         ↓
 Browser
 ```
@@ -874,22 +872,22 @@ do not care which kind it is.
 
 **Uploads** are chunked and go straight into R2, in three steps under `src/app/api/admin/media/`.
 `sign` checks the session, the same-origin header and the `media` permission, validates the
-request and opens an R2 multipart upload. `upload/[id]` takes the 8 MB parts (`PUT`), completes the
-upload (`POST`) and reports video progress (`GET`). Images are checked with the Images binding
-(`images.info`), and the format must match the declared type. Videos are handed to Stream, and the
-asset becomes available once Stream reports it ready. Accepted types are JPEG, PNG, WebP and AVIF
-images, and MP4 and WebM videos, up to 30 GB. After the upload, the `recordUpload` server action
+request and opens an R2 multipart upload. `upload/[id]` takes the 8 MiB parts (`PUT`) and completes the
+upload (`POST`). The Worker inspects images with `images.info` and checks the MP4 header for video
+uploads before publishing a catalog manifest. Accepted types are JPEG, PNG, WebP and AVIF images,
+and MP4 videos, up to 30 GB. After the upload, the `recordUpload` server action
 writes the `media_assets` row. Code: `src/lib/integrations/media-upload.ts`,
 `src/features/media/actions.ts`.
 
-**Delivery** is `src/app/media/[...path]/route.ts`. It looks the asset up by its manifest in R2,
-resizes images with the Images binding, redirects video requests to the Stream HLS or poster URL,
-and answers range requests for originals.
+**Delivery** is `src/app/media/[...path]/route.ts`. For video, the route reads the
+`catalog/video/` manifest and serves the MP4 original, including byte ranges for seeking.
+The admin preview, public popup and inline loop use this same URL. A manifest can also name a
+local poster image. The route resizes images with the Images binding.
 
 **The media library** at `admin/images` and `admin/videos` lists everything, filters by folder, type and kind, and
 flags images with no alt text. Deleting is blocked while an asset is in use, and the refusal names
 what is using it (`findUsage()` in `src/features/media/queries.ts`). A delete removes the R2
-original, the manifest and any Stream video, then the row (`destroyAsset()`). Images embedded in rich text
+original and its catalog manifest, then the row (`destroyAsset()`). Images embedded in rich text
 are referenced by URL rather than by id, so those are found by searching the HTML.
 
 **Static assets that are not CMS-managed** are the page furniture: the hero sky and meadow,
@@ -899,9 +897,8 @@ background textures, arrows, icons, flags, the brand logo. They are referenced f
 **Before adding another image mechanism**, read `src/lib/utils/media-url.ts`, the `media_assets`
 part of `packages/db/src/schema/core.ts`, and `src/lib/integrations/media-storage.ts`. There is one
 path from a stored image to a rendered URL and it already handles every kind, both a fixed width
-and the format negotiation. Note also that the Content Security Policy in `next.config.ts` only
-permits images from the site itself, `*.cloudflarestream.com` (video posters) and the analytics
-hosts. Another image host would be blocked in the browser with no visible error.
+and the format negotiation. The Content Security Policy in `next.config.ts` allows the site
+and the listed analytics hosts to serve images. Another image host would be blocked in the browser with no visible error.
 `mediaIdentity()` still recognises old `res.cloudinary.com` URLs and maps them to a `/media/...`
 id, so stored text with such links keeps working once the same id exists in R2.
 
@@ -1120,16 +1117,16 @@ D1 (DB)
 External services:
 
 ```text
-R2 (MEDIA)    → uploaded originals, media catalog, ISR cache bucket
+R2 (MEDIA)    → uploaded originals (including MP4 videos) and media catalog
+R2 (NEXT_INC_CACHE_R2_BUCKET) → ISR cache
 Images        → resizing on request
-Stream        → video processing and playback
 Resend        → email
 Cloudflare    → Turnstile bot checks
 Google Tag Manager → analytics
 ```
 
 The Worker, its routes (`goodluck.services/*`), and every binding are in `apps/web/wrangler.jsonc`.
-Bindings: `DB` (D1), `MEDIA` and `NEXT_INC_CACHE_R2_BUCKET` (R2), `IMAGES`, `STREAM`, `ASSETS`,
+Bindings: `DB` (D1), `MEDIA` and `NEXT_INC_CACHE_R2_BUCKET` (R2), `IMAGES`, `ASSETS`,
 `WORKER_SELF_REFERENCE`, and two Durable Objects for the OpenNext cache queue and tag cache.
 
 **Deployment.** Deploys are run by hand, there is no deploy workflow:
@@ -1152,7 +1149,7 @@ Retention depends on the account plan. See `docs/cloudflare.md` before touching 
 **Environment variables.** The runtime takes eight values and one optional one. Production values
 go in the private secrets file given to the deploy, never in a file in the repository. Local values
 go in `apps/web/.env.local`. `.env.example` is the annotated list. The database and media need no
-variable, they use the `DB`, `MEDIA`, `IMAGES` and `STREAM` bindings.
+variable, they use the `DB`, `MEDIA` and `IMAGES` bindings.
 
 | Variable | Purpose |
 | --- | --- |
@@ -1254,7 +1251,7 @@ database can be brought to the same shape.
 **R2**: Cloudflare's object storage. Holds uploaded originals, the media catalog and the page cache.
 
 **Binding**: a named connection from the Worker to a Cloudflare resource, declared in
-`apps/web/wrangler.jsonc` (`DB`, `MEDIA`, `IMAGES`, `STREAM`).
+`apps/web/wrangler.jsonc` (`DB`, `MEDIA`, `IMAGES`).
 
 **Resend**: the service that delivers the site's email.
 

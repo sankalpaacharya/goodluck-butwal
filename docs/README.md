@@ -7,7 +7,7 @@ You own this site. These notes let you run it end to end. Start at the top.
 | 1 | `accounts-checklist.md` | Every account and key the site needs, in one table |
 | 2 | `setup-local.md` | Run the site on your own computer |
 | 3 | `setup-production.md` | Put the site live (Cloudflare Workers) + update the live database |
-| 4 | `cloudflare.md` | The real setup: Workers, D1, R2, Images, Stream, secrets, deploy |
+| 4 | `cloudflare.md` | The real setup: Workers, D1, R2, Images, secrets, deploy |
 | 5 | `domain.md` | Connect your web address |
 | 6 | `first-login.md` | Admin accounts: the first one, the rest, password resets |
 | 7 | `cloudflare-turnstile.md` | The "I am human" check on the forms |

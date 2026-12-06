@@ -4,7 +4,7 @@ One row per service. If every row is filled, the site works.
 
 | Service | You need | Where it goes |
 |---|---|---|
-| Cloudflare (hosting, database, files) | Account with the `goodluck` Worker, D1, R2, Images and Stream | Wrangler bindings, see `cloudflare.md` |
+| Cloudflare (hosting, database, files) | Account with the `goodluck` Worker, D1, R2 and Images | Wrangler bindings, see `cloudflare.md` |
 | Resend (email) | API key, verified sender address | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
 | Cloudflare (forms) | Turnstile site key + secret key | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |
 | Google | Search Console ownership | `google_site_verification` row in Settings |

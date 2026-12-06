@@ -21,8 +21,7 @@ reviewed retry. The original cause remains unproven, and the actual per-object
 Durable Object version was not observed. The trace captured five successful live
 version events but also reported a socket error; its owned tail was deleted.
 Previous version `075a3e64-f4b2-4acf-b88f-701f05917490` and its original widget pair
-remain available for recovery. Full migration remains incomplete because six adaptive
-videos are unavailable after Stream rejects uploads.
+remain available for recovery.
 
 Next.js 16.4.5 and matching eslint-config-next satisfy OpenNext 1.20.17's
 [supported versions](https://opennext.js.org/cloudflare). Wrangler is pinned to 4.162.0.
@@ -36,7 +35,6 @@ Wrangler pins the account and these dedicated resources:
 - D1 `goodluck`, ID `5e6e6c2f-6b56-416a-9ba9-38da882a5036`, binding `DB`.
 - Private R2 `goodluck-media`, binding `MEDIA`, for original files and delivery manifests.
 - Private R2 `goodluck-cache`, binding `NEXT_INC_CACHE_R2_BUCKET`, for incremental cache.
-- Stream binding `STREAM`, for adaptive video delivery and future video uploads.
 - Images binding `IMAGES`, for responsive image transformations.
 - Two cache Durable Object classes for revalidation and tag/path invalidation.
 
@@ -62,7 +60,8 @@ assets, image checksums, conditional requests, ranges and image transformations.
 Those historical checks also passed on the apex when its hostname and TLS verification were preserved
 and DNS resolution is directed to its authoritative Cloudflare address. Existing image
 sizes, including 160, 240 and 840 pixels, pass after a bounded delivery-width correction.
-The 12 failures are the original and adaptive routes for all six videos, each returning 404.
+At the time of that check, both routes tested for each of the six videos returned 404.
+The six videos now have R2 catalog manifests pointing to their archived MP4 originals.
 Production forms, email, authenticated login and uploads have not been submitted.
 The previous workers.dev browser check passed all 39 homepage and 29 consultation
 image responses observed during initial loads. Both pages attached React without
@@ -155,31 +154,29 @@ pnpm deploy:cloudflare -- --secrets-file /private/path/worker-secrets.json
 ```
 
 Use anonymous GET/HEAD checks for public pages, static assets, redirects, `/admin/login`,
-`/api/auth/get-session`, `/api/health`, images, byte ranges and Stream HLS playback.
+`/api/auth/get-session`, `/api/health`, images and MP4 playback. A valid video byte range
+should return `206 Partial Content` with `Content-Type: video/mp4`.
 Health must report a working database. Do not submit production forms, send email,
 create users or run production write smoke tests. A build alone does not verify login,
-Turnstile, uploads, video encoding or remote bindings.
+Turnstile, uploads, playback or remote bindings.
 
 ## Media, cache and operational limits
 
-Public `/media/` delivery reads manifests from the private bucket. Images use the Images
-binding; videos retain R2 originals and use Stream HLS/posters. Uploads require the existing
-admin session and office permissions. No destination runtime Cloudinary dependency remains.
+Public `/media/` delivery reads manifests from the private bucket. For an MP4 upload,
+the Worker publishes a `catalog/video/` manifest pointing to the completed R2 original.
+The admin preview, public video popup and inline loop all read that original through
+`/media/video/<publicId>`. Uploads require the existing admin session and office permissions.
+The Worker has no runtime dependency on Cloudinary.
 
-The approved Stream allowance is only its minimum 1,000 stored-minute block ($5/month),
-plus $1 per 1,000 delivered minutes. Do not activate a larger block or another paid plan.
-Images Free includes 5,000 unique transformations per month. The actual production binding currently rejects uploads with `ForbiddenError`; a read-only
-production check reports `Stream not enabled`. No video has been accepted. This identifies
-a provider access blocker and does not establish its billing cause. Adaptive playback and
-future video uploads remain unavailable until that access works and all six copies pass. See [Stream pricing](https://developers.cloudflare.com/stream/pricing/)
-and [Images pricing](https://developers.cloudflare.com/images/pricing/).
+Images use the Images binding for responsive transformations. Images Free includes 5,000
+unique transformations per month. See [Images pricing](https://developers.cloudflare.com/images/pricing/).
 
 OpenNext's dedicated R2 cache and Durable Objects support revalidation without the optional
 regional cache. See [OpenNext caching](https://opennext.js.org/cloudflare/caching).
 No cron or backup export schedule is configured. D1 Time Travel retention depends on the
 account plan; see [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/).
-Abandoned multipart uploads and incomplete Stream ingestion need an operational cleanup
-policy; no destructive cleanup is enabled by this migration.
+Abandoned multipart uploads need an operational cleanup policy. This migration enables no
+automatic deletion.
 
 ## Domain and rollback
 
