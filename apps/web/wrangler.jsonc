@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "goodluck",
   "account_id": "7877c8475bde5e0ffbcbac50140677d3",
-  "main": ".open-next/worker.js",
+  "main": "worker.mjs",
   "compatibility_date": "2026-11-15",
   "compatibility_flags": [
     "nodejs_compat",
@@ -13,6 +13,10 @@
     {
       "pattern": "goodluck.services/*",
       "zone_id": "5721f7c991788b4f19c3d82a7d80a3c7"
+    },
+    {
+      "pattern": "www.goodluck.services/*",
+      "zone_id": "5721f7c991788b4f19c3d82a7d80a3c7"
     }
   ],
   "preview_urls": false,
@@ -21,7 +25,10 @@
   },
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
   },
   "services": [
     {
