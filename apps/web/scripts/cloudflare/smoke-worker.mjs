@@ -63,7 +63,10 @@ try {
   for (const [index, video] of manifest.assets.filter((asset) => asset.resourceType === "video").entries()) {
     const path = `/media/video/${video.publicId.split("/").map(encodeURIComponent).join("/")}`;
     await check(`video-${index + 1}-original`, path, 200, { method: "HEAD" });
-    await check(`video-${index + 1}-adaptive`, `${path}?mode=stream`, 302);
+    const range = await check(`video-${index + 1}-range`, path, 206, { headers: { range: "bytes=0-31" } });
+    results.push({ name: `video-${index + 1}-mp4`, passed: range.response.headers.get("content-type") === "video/mp4"
+      && range.response.headers.get("content-range") === `bytes 0-31/${video.bytes}`
+      && range.bytes.length === 32 && range.bytes.toString("ascii", 4, 8) === "ftyp" });
   }
   const report = { target: origin, checks: results.length, passed: results.filter((result) => result.passed).length, failed: results.filter((result) => !result.passed).map((result) => ({ name: result.name, status: result.status ?? null })), results };
   await writeFile(reportFile, JSON.stringify(report, null, 2), { mode: 0o600 });
